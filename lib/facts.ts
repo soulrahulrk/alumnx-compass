@@ -289,6 +289,21 @@ export function verified(q: string, history = "") {
         "A Forward Deployed Engineer (FDE) works directly with a customer to understand a workflow, build an AI solution using their systems and data, and deploy and maintain it. The role combines engineering, evaluation and customer communication.",
     };
   if (
+    (/\bVijender\b/i.test(q) ||
+      (/\bAlumnx\b/i.test(q) && /\b(?:founder|founded|ceo)\b/i.test(q))) &&
+    /\b(?:background|career|education|qualifications?|work experience|previous roles?|studied)\b/i.test(
+      q,
+    ) &&
+    !/\b(?:fees?|price|plans?|placements?|courses?|programs?|mentorship|contact|phone|email|address|accelerator|talent hunt|salary|net worth|family|age)\b/i.test(
+      q,
+    )
+  )
+    return {
+      page: 4,
+      answer:
+        "Vijender Pochampally founded Alumnx AI Labs in 2024. He is the CEO and primary instructor.\n\nHe earned a B.Tech from IIT Guwahati and an MBA from SIBM Pune. His 20+ years in technology include engineering at TCS and Infosys, consulting at Deloitte, and leading engineering and data science teams at companies including BuzzBoard and HighRadius.",
+    };
+  if (
     /^(who (is|was|founded)|when was|tell me about|who.s).{0,55}(founder|ceo|vijender|company founded|alumnx( ai labs)?(?: founded| and when)?)[?!. ]*$/i.test(
       q,
     ) &&

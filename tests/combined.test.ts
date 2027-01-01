@@ -5,6 +5,41 @@ import { passage } from "../lib/excerpts";
 import { source } from "../lib/knowledge";
 import { jobRequest } from "../lib/intent";
 
+test("Founder background and date are available directly from the overview", () => {
+  for (const q of [
+    "Who founded Alumnx AI Labs, when was it founded, and what is his background?",
+    "What is Vijender Pochampally's educational background and work experience?",
+    "Tell me about the career of the founder of Alumnx.",
+  ]) {
+    const fact = verified(q)!;
+    assert.equal(fact.page, 4);
+    for (const name of [
+      "2024",
+      "Vijender Pochampally",
+      "B.Tech",
+      "IIT Guwahati",
+      "SIBM Pune",
+      "Deloitte",
+      "HighRadius",
+    ]) {
+      assert.ok(source(4).text.includes(name));
+      assert.ok(fact.answer.includes(name));
+    }
+    assert.match(
+      passage(source(4).text, q, fact.answer),
+      /IIT Guwahati[\s\S]*Deloitte[\s\S]*2024/,
+    );
+  }
+  assert.notEqual(
+    verified("What is the background of the founder of Acme?")?.page,
+    4,
+  );
+  assert.notEqual(
+    verified("What is Vijender’s salary and work background?")?.page,
+    4,
+  );
+});
+
 test("Price and placement questions retain the cost difference and evidence for both claims", () => {
   for (const q of [
     "Compare the two AI FDE Accelerator plans. How much extra do I pay, and does either guarantee a job?",

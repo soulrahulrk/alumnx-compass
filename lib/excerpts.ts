@@ -21,6 +21,10 @@ export function passage(text: string, question: string, answer: string) {
   }
   const sections: [boolean, RegExp][] = [
     [
+      /Vijender Pochampally/.test(answer) && /Deloitte/.test(answer),
+      /2\.  About Vijender Pochampally\n[\s\S]*?(?=\nHe teaches what)/,
+    ],
+    [
       /guarantee|assured/i.test(question) && /₹4,940/.test(answer),
       /The two plans\n[\s\S]*?(?=\n3\.2)/,
     ],
