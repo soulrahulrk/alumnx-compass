@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Compass,
+  ArrowRight,
+  ChevronDown,
   Plus,
   Search,
   ChartNoAxesCombined,
@@ -29,30 +30,30 @@ import { passage } from "../lib/excerpts";
 import Insights, { totals } from "./Insights";
 import { byStage } from "../lib/usage";
 import { useChats } from "./useChats";
-import Scene from "./Scene";
+import Scene, { CompassMark, Contours } from "./Scene";
 import { gaps } from "../lib/gaps";
 const prompts = [
   {
     title: "Explore programs",
-    hint: "Compare fees and plans",
+    hint: "Compare courses, fees and schedules",
     icon: BookOpen,
     q: "Compare the Alumnx programs, fees and placement support.",
   },
   {
     title: "Review my résumé",
-    hint: "Get personalized matches",
+    hint: "Upload a PDF or Word résumé",
     icon: FileText,
     q: "",
   },
   {
     title: "Find open jobs",
-    hint: "Browse live AI roles",
+    hint: "See current AI engineering roles",
     icon: BriefcaseBusiness,
     q: "Find AI Engineer jobs",
   },
   {
     title: "Plan my career",
-    hint: "Learn how to become an FDE",
+    hint: "Learn what it takes to become an FDE",
     icon: GraduationCap,
     q: "What is an FDE and how do I become one?",
   },
@@ -83,7 +84,7 @@ function Message({
   return (
     <article>
       <div className="user bubble">
-        {t.question}
+        <h2>{t.question}</h2>
         <time>{clock(t.time)}</time>
       </div>
       <div className="bot bubble">
@@ -106,14 +107,17 @@ function Message({
         </div>
         {t.jobs && t.jobs.length >= 2 && <CompareJobs jobs={t.jobs} />}
         {!!skills.length && (
-          <section className="job">
+          <section className="job gapList">
             <h3>Skills to explore</h3>
             <small>Listed in these jobs and absent from this profile</small>
             {skills.map((s) => (
               <p key={s.name}>
-                <b>{s.name}</b> · {s.count} of {t.jobs?.length}{" "}
-                {t.jobs?.length === 1 ? "role" : "roles"}{" "}
-                {s.week ? " · Accelerator week " + s.week : ""}
+                <b>{s.name}</b>{" "}
+                <span>
+                  {s.count} of {t.jobs?.length}{" "}
+                  {t.jobs?.length === 1 ? "role" : "roles"}{" "}
+                  {s.week ? " · Accelerator week " + s.week : ""}
+                </span>
               </p>
             ))}
             {skills.some((s) => s.week) && (
@@ -122,7 +126,7 @@ function Message({
           </section>
         )}
         {t.jobs?.map((job, i) => (
-          <section className="job" key={job.url}>
+          <section className="job listing" key={job.url}>
             <small>
               {[job.company, job.location, job.mode, job.experience]
                 .filter(Boolean)
@@ -136,12 +140,14 @@ function Message({
                 <Score job={job} />
                 <small>{job.reason}</small>
                 <p>
-                  Matched ·{" "}
+                  <strong>Matched</strong>{" "}
                   {job.match.join(", ") ||
                     (job.missing.length ? "No matches" : "Limited skill data")}
                 </p>
                 {!!job.missing.length && (
-                  <p>Not on profile · {job.missing.join(", ")}</p>
+                  <p>
+                    <strong>Not on profile</strong> {job.missing.join(", ")}
+                  </p>
                 )}
               </>
             )}
@@ -185,7 +191,7 @@ function Message({
             )}
           </details>
         ))}
-        <div className="reactions">
+        <div className="reactions" role="group" aria-label="Rate this response">
           <small>Helpful?</small>
           {(["Happy", "Neutral", "Not happy"] as Mood[]).map((label, i) => {
             const Icon = [Smile, Meh, Frown][i];
@@ -203,7 +209,7 @@ function Message({
           })}
           <time>{clock(t.time)}</time>
         </div>
-        <details>
+        <details className="turnUsage">
           <summary>
             {t.mode} · {usage.tokens} tokens · ${usage.cost}
           </summary>
@@ -462,7 +468,7 @@ export default function Home() {
       )}
       <aside className={panel ? "open" : ""}>
         <div className="brand">
-          <Compass /> Compass
+          <CompassMark /> Compass
         </div>
         <button
           className="primary"
@@ -479,13 +485,13 @@ export default function Home() {
             onChange={(e) => filter(e.target.value)}
           />
         </label>
-        <h4>Recent chats</h4>
-        <nav>
+        <div className="recentLabel">Recent chats</div>
+        <nav aria-label="Recent chats">
           {!matches.length && (
             <p role="status">
               {query.trim()
                 ? "No chats match your search."
-                : "Your conversations will appear here."}
+                : "Your first chat will appear here."}
             </p>
           )}
           {matches.map((t) => (
@@ -495,6 +501,8 @@ export default function Home() {
             >
               <button
                 disabled={!!pending || loadingSample}
+                aria-current={t.id === active ? "true" : undefined}
+                title={t.turns[0].question}
                 onClick={() => open(t.id)}
               >
                 <MessageSquare />
@@ -517,6 +525,7 @@ export default function Home() {
             </div>
           ))}
         </nav>
+        {!threads.length && <Contours />}
         <button
           className="side"
           onClick={() => {
@@ -544,21 +553,17 @@ export default function Home() {
           >
             <Menu />
           </button>
-          <div className="avatar">
-            <Compass />
-          </div>
-          <div>
+          <div className="assistantName">
+            <CompassMark />
             <strong>Alumnx AI</strong>
-            <small>
-              <i /> Career assistant
-            </small>
+            <small>Career assistant</small>
           </div>
           <button
             className="usage"
             aria-expanded={info}
             onClick={() => show(!info)}
           >
-            <Activity /> {usage.tokens.toLocaleString()} tokens
+            <Activity /> {usage.tokens.toLocaleString()} tokens <ChevronDown />
           </button>
         </header>
         {info && (
@@ -582,12 +587,16 @@ export default function Home() {
         <div className="stream" ref={scroll} onClick={() => show(false)}>
           {!turns.length && !pending ? (
             <div className="welcome">
-              <Scene />
-              <h1>Where do you want to go?</h1>
-              <p>
-                Explore Alumnx programs, review your résumé or discover your
-                next role.
-              </p>
+              <div className="intro">
+                <div>
+                  <h1>Where to next?</h1>
+                  <p>
+                    Ask about an Alumnx program or find a job that fits your
+                    skills.
+                  </p>
+                </div>
+                <Scene />
+              </div>
               <div className="grid">
                 {prompts.map(({ title, hint, icon: Icon, q }) => (
                   <button
@@ -595,21 +604,17 @@ export default function Home() {
                     disabled={loadingSample || (!!q && !!file)}
                     onClick={() => (q ? send(q) : upload.current?.click())}
                   >
-                    <span>
-                      <Icon />
-                    </span>
-                    <div>
-                      <b>{title}</b>
-                      <small>{hint}</small>
-                    </div>
-                    <ArrowUpRight />
+                    <Icon />
+                    <b>{title}</b>
+                    <small>{hint}</small>
+                    <ArrowRight />
                   </button>
                 ))}
               </div>
               {!file && (
                 <div className="sampleEntry">
                   <FileText />
-                  Try it with fictional data
+                  <span>Try a fictional résumé</span>
                   <button
                     className="manualLink"
                     disabled={loadingSample}
@@ -622,6 +627,7 @@ export default function Home() {
             </div>
           ) : (
             <div className="messages">
+              <h1 className="visuallyHidden">Conversation with Alumnx AI</h1>
               {turns.map((t) => (
                 <Message
                   t={t}
@@ -721,7 +727,7 @@ export default function Home() {
               rows={1}
               maxLength={1200}
               placeholder={
-                file ? "Send for résumé analysis…" : "Ask Alumnx AI anything…"
+                file ? "Send for résumé analysis…" : "Message Alumnx AI…"
               }
               value={q}
               disabled={!!pending}

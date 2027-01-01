@@ -15,7 +15,7 @@ export function ProfileCard({
   const [editing, toggle] = useState(false);
   if (!edit || !editing)
     return (
-      <section className="job">
+      <section className="job profile">
         <div className="profileHeading">
           <small>Résumé profile</small>
           {edit && (

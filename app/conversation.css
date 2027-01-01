@@ -1,0 +1,483 @@
+.messages {
+  padding: 28px 0 18px;
+  height: fit-content;
+}
+article {
+  scroll-margin-top: 22px;
+}
+.bubble {
+  width: fit-content;
+  max-width: 90%;
+  padding: 16px 20px;
+  border-radius: 17px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.user {
+  background: #dceee2;
+  margin-left: auto;
+  border-top-right-radius: 3px;
+  white-space: pre-wrap;
+  padding: 12px 17px 9px;
+}
+.bot {
+  background: white;
+  border: 1px solid var(--line);
+  border-top-left-radius: 3px;
+  margin-bottom: 30px;
+}
+.copy,
+.excerpt {
+  white-space: pre-wrap;
+}
+.copy {
+  line-height: 1.65;
+  max-width: 72ch;
+}
+.copy strong {
+  color: var(--pine);
+}
+time {
+  font-size: 0.75rem;
+  text-align: right;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.user time {
+  color: #50675c;
+  margin-top: 4px;
+}
+.bot:has(.listing),
+.bot:has(.editProfile) {
+  width: 100%;
+}
+.pulse {
+  color: var(--green);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.pulse::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  flex: none;
+  animation: working 1.3s ease-in-out infinite;
+}
+@keyframes working {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+details {
+  font-size: 0.875rem;
+  margin-top: 8px;
+}
+summary {
+  padding: 6px 0;
+  font-weight: 550;
+}
+.evidence {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 6px;
+}
+.evidence + .evidence {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.evidence blockquote,
+.excerpt {
+  white-space: pre-line;
+  margin: 8px 0;
+  padding: 14px 16px;
+  background: var(--quiet);
+  border-radius: 8px;
+  line-height: 1.65;
+}
+.excerpt {
+  max-height: 340px;
+  overflow: auto;
+}
+.reactions {
+  gap: 3px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.reactions button {
+  min-width: 40px;
+  min-height: 40px;
+  color: var(--muted);
+}
+.reactions button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px #89b8a4;
+}
+.turnUsage {
+  margin-top: 6px;
+  font-size: 0.81rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.turnUsage summary {
+  font-size: 0.81rem;
+  color: var(--muted);
+  font-weight: 450;
+}
+.turnUsage p {
+  margin-block: 5px;
+}
+.job,
+.pair {
+  font-size: 0.935rem;
+}
+.job h3 {
+  margin: 5px 0 7px;
+  font-size: 1.13rem;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.job p {
+  margin: 6px 0;
+}
+.job a {
+  min-height: 40px;
+  padding: 6px 0;
+  margin: 4px 0 0;
+  text-decoration: none;
+}
+.job a:hover {
+  text-decoration: underline;
+}
+.job a svg {
+  width: 17px;
+  height: 17px;
+}
+.tags {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tags span,
+.tags button {
+  font-size: 0.835rem;
+  padding: 4px 9px;
+  background: var(--quiet);
+  border-radius: 6px;
+}
+.tags span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tags button {
+  font-weight: 550;
+  background: white;
+  border: 1px solid #bbcec2;
+  color: var(--green);
+  padding: 7px 12px;
+  min-height: 38px;
+  text-align: left;
+}
+.tags button:hover:not(:disabled) {
+  border-color: #44755c;
+}
+.profile,
+.editProfile {
+  background: #f2f6ee;
+  padding: 17px 19px;
+  border-radius: 10px;
+  margin-bottom: 18px;
+}
+.profile .tags {
+  margin-top: 13px;
+}
+.profile .tags span {
+  background: white;
+  color: #285842;
+  border: 1px solid #d3e0d4;
+}
+.profileHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.profileHeading small {
+  font-weight: 600;
+  color: var(--green);
+}
+.profileHeading button {
+  font-weight: 600;
+  color: var(--green);
+  padding: 8px;
+  font-size: 0.88rem;
+}
+.profile h3,
+.manual h3 {
+  font:
+    600 1.55rem/1.2 var(--serif),
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+.profileHeading svg,
+.editProfile svg,
+.pair svg {
+  width: 16px;
+  height: 16px;
+}
+.editProfile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.manual {
+  padding: 0;
+  width: min(470px, 94vw);
+  max-height: 93dvh;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  box-shadow: 0 16px 60px #082c2933;
+}
+.manual::backdrop {
+  background: #0e302d82;
+}
+.manual .editProfile {
+  margin: 0;
+  background: white;
+  padding: 25px;
+}
+.editProfile label {
+  font-weight: 600;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.editProfile input,
+.editProfile textarea {
+  display: block;
+  font-weight: 400;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #a6baae;
+  background: white;
+  border-radius: 7px;
+  padding: 9px 11px;
+  resize: vertical;
+  font-size: 1rem;
+}
+.editProfile [role="alert"] {
+  color: var(--error);
+}
+.editProfile .tags button {
+  min-height: 44px;
+  padding: 9px 15px;
+  font-size: 0.92rem;
+}
+.editProfile .tags button[type="submit"] {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.editProfile .tags button[type="submit"]:hover:not(:disabled) {
+  background: var(--pine);
+}
+.compare {
+  margin-top: 14px;
+}
+.compare > summary {
+  color: var(--green);
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 12px 15px;
+  font-size: 0.945rem;
+  font-weight: 600;
+}
+.pair,
+.scoring dl {
+  display: grid;
+  gap: 10px 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 13px 0;
+}
+.pair select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+  padding: 9px;
+}
+.pair small {
+  grid-column: span 2;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-weight: 550;
+}
+.pair b,
+.scoring dd {
+  color: var(--green);
+}
+.pair a {
+  min-height: 40px;
+}
+.gapList {
+  margin: 22px 0;
+}
+.gapList p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px 18px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.91rem;
+}
+.gapList p span {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.gapList small {
+  margin: 7px 0;
+}
+.gapList small:last-child {
+  margin: 12px 0;
+}
+.listing {
+  padding: 20px 0 14px;
+  border-top: 1px solid #bfd1c6;
+}
+.listing h3 {
+  font-size: 1.18rem;
+  margin: 7px 0 4px;
+}
+.listing > small:first-child {
+  font-size: 0.895rem;
+  font-weight: 500;
+}
+.listing strong {
+  display: inline-block;
+  min-width: 8.3rem;
+  font-size: 0.86rem;
+}
+.listing p {
+  margin: 4px 0;
+}
+.listing small + p {
+  margin-top: 12px;
+}
+.listing .scoring {
+  margin: 4px 0;
+}
+.scoring dl {
+  grid-template-columns: 1fr auto;
+  background: var(--quiet);
+  padding: 14px;
+  border-radius: 8px;
+}
+.scoring dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.scoring summary {
+  min-height: 38px;
+}
+@media (max-width: 720px) {
+  .bubble {
+    max-width: 96%;
+    padding: 13px 15px;
+  }
+  .bot:has(.listing),
+  .bot:has(.editProfile) {
+    max-width: 100%;
+  }
+  .user {
+    padding: 10px 14px;
+  }
+  .copy {
+    line-height: 1.55;
+  }
+  .job {
+    padding-inline: 0;
+  }
+  .profile,
+  .editProfile {
+    padding: 12px;
+  }
+  .profileHeading {
+    flex-wrap: wrap;
+  }
+  .profileHeading button {
+    padding: 6px 0;
+    min-height: 40px;
+  }
+  .profile h3,
+  .manual h3 {
+    font-size: 1.31rem;
+  }
+  .gapList p {
+    gap: 1px 9px;
+  }
+  .listing strong {
+    display: block;
+    margin-top: 9px;
+  }
+  .pair {
+    font-size: 0.87rem;
+    column-gap: 10px;
+  }
+  .pair select {
+    font-size: 1rem;
+  }
+  .tags button,
+  .reactions button,
+  .job a,
+  .pair a {
+    min-height: 44px;
+  }
+  .reactions button {
+    min-width: 44px;
+  }
+  .reactions {
+    gap: 0;
+  }
+  .turnUsage summary {
+    font-size: 0.79rem;
+  }
+  .manual .editProfile {
+    padding: 18px;
+    gap: 9px;
+  }
+  .editProfile input,
+  .editProfile textarea {
+    padding: 7px;
+  }
+}
+@media (max-width: 380px) {
+  .reactions button {
+    min-width: 39px;
+  }
+  .bubble {
+    padding: 11px;
+  }
+  .profileHeading button {
+    gap: 5px;
+  }
+  .profileHeading small {
+    font-size: 0.76rem;
+  }
+  .gapList p {
+    display: grid;
+  }
+  .profileHeading button {
+    font-size: 0.81rem;
+  }
+  .turnUsage summary {
+    font-size: 0.76rem;
+  }
+}

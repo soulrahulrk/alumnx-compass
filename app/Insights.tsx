@@ -1,7 +1,7 @@
 import { inferred, byStage, byConversation } from "../lib/usage";
 import { useRef, useState } from "react";
 import type { Metric, Turn } from "../lib/types";
-import { ArrowLeft, LockKeyhole, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, LockKeyhole, RefreshCw } from "lucide-react";
 import { reviewItems } from "../lib/review";
 export function totals(rows: Metric[]) {
   const input = rows.flatMap((r) => r.stages).reduce((n, s) => n + s.input, 0);
@@ -17,7 +17,7 @@ function Bars({ name, values }: { name: string; values: string[] }) {
     .sort((a, b) => b.n - a.n);
   return (
     <section className="panel">
-      <h3>{name}</h3>
+      <h2>{name}</h2>
       {groups.length ? (
         groups.map((g) => (
           <div className="bar" key={g.label}>
@@ -98,81 +98,89 @@ export default function Insights({
     }
   }
   return (
-    <div className="insights">
+    <div className="insights" role="main">
       <div className="wrap">
         <button onClick={back}>
           <ArrowLeft /> Back to chats
         </button>
-        <h1>Insights</h1>
-        <p>
-          {data
-            ? "Team activity · latest 100 responses · new entries may take a few seconds"
-            : "Your activity · this browser"}
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            unlock();
-          }}
-        >
-          {!data && (
-            <input
-              type="password"
-              placeholder="Admin password"
-              aria-label="Admin password"
-              required
-              value={key}
-              onChange={(e) => password(e.target.value)}
-            />
-          )}
-          <button className="primary" disabled={note === "Loading…"}>
-            {data ? <RefreshCw /> : <LockKeyhole />}
-            {data ? "Refresh" : "Team insights"}
-          </button>
-          {data && (
-            <button
-              type="button"
-              onClick={() => {
-                request.current?.abort();
-                status("");
-                set(undefined);
-                password("");
-                pick("");
+        <div className="insightsHead">
+          <div>
+            <h1>Insights</h1>
+            <p>
+              {data
+                ? "Team activity · latest 100 responses · new entries may take a few seconds"
+                : "Your activity · this browser"}
+            </p>
+          </div>
+          <div className="teamAccess">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                unlock();
               }}
             >
-              Lock
-            </button>
-          )}
-        </form>
-        <small>{note}</small>
-        <select
-          aria-label="Period"
-          value={windowDays}
-          onChange={(e) => {
-            changeWindow(Number(e.target.value));
-            pick("");
-          }}
-        >
-          <option value="0">All available dates</option>
-          <option value="1">Last 24 hours</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-        </select>
-        <select
-          aria-label="Filter conversation"
-          value={selected}
-          onChange={(e) => pick(e.target.value)}
-        >
-          <option value="">All conversations</option>
-          {[...new Set(all.map((t) => t.chat))].map((c) => (
-            <option key={c} value={c}>
-              Chat {c.slice(0, 8)} ·{" "}
-              {new Date(
-                all.find((t) => t.chat === c)!.time,
-              ).toLocaleDateString()}
-            </option>
-          ))}
-        </select>
+              {!data && (
+                <input
+                  type="password"
+                  placeholder="Admin password"
+                  aria-label="Admin password"
+                  required
+                  value={key}
+                  onChange={(e) => password(e.target.value)}
+                />
+              )}
+              <button className="primary" disabled={note === "Loading…"}>
+                {data ? <RefreshCw /> : <LockKeyhole />}
+                {data ? "Refresh" : "Team insights"}
+              </button>
+              {data && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    request.current?.abort();
+                    status("");
+                    set(undefined);
+                    password("");
+                    pick("");
+                  }}
+                >
+                  Lock
+                </button>
+              )}
+            </form>
+            <small role="status">{note}</small>
+          </div>
+        </div>
+        <div className="filters">
+          <select
+            aria-label="Period"
+            value={windowDays}
+            onChange={(e) => {
+              changeWindow(Number(e.target.value));
+              pick("");
+            }}
+          >
+            <option value="0">All available dates</option>
+            <option value="1">Last 24 hours</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+          </select>
+          <select
+            aria-label="Filter conversation"
+            value={selected}
+            onChange={(e) => pick(e.target.value)}
+          >
+            <option value="">All conversations</option>
+            {[...new Set(all.map((t) => t.chat))].map((c) => (
+              <option key={c} value={c}>
+                Chat {c.slice(0, 8)} ·{" "}
+                {new Date(
+                  all.find((t) => t.chat === c)!.time,
+                ).toLocaleDateString()}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="stats">
           {Object.entries({
             Chats: new Set(rows.map((t) => t.chat)).size,
@@ -222,7 +230,7 @@ export default function Insights({
           />
         </div>
         <section className="panel review">
-          <h3>Needs attention</h3>
+          <h2>Needs attention</h2>
           {!!recoveries.length && (
             <p>
               Basic résumé extraction ran {recoveries.length}{" "}
@@ -253,7 +261,7 @@ export default function Insights({
         </section>
         <div className="detailsGrid">
           <section className="panel table">
-            <h3>Usage by stage</h3>
+            <h2>Usage by stage</h2>
             <table>
               <thead>
                 <tr>
@@ -268,17 +276,17 @@ export default function Insights({
                 {byStage(rows).map((s) => (
                   <tr key={s.name}>
                     <td>{s.name}</td>
-                    <td>{s.calls}</td>
-                    <td>{s.input}</td>
-                    <td>{s.output}</td>
-                    <td>{s.cost?.toFixed(6) ?? "—"}</td>
+                    <td data-label="Calls">{s.calls}</td>
+                    <td data-label="Input">{s.input}</td>
+                    <td data-label="Output">{s.output}</td>
+                    <td data-label="Est. USD">{s.cost?.toFixed(6) ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
           <section className="panel">
-            <h3>Tokens by day</h3>
+            <h2>Tokens by day</h2>
             <p>Latest seven active days</p>
             {daily.map(([d, items]) => {
               const day = totals(items);
@@ -303,7 +311,7 @@ export default function Insights({
         </div>
         {!!conversations.length && (
           <section className="panel table chatSummary">
-            <h3>Sentiment by conversation</h3>
+            <h2>Sentiment by conversation</h2>
             <small>
               Each chat uses its latest rated response in this view. If none was
               rated, it uses the latest AI estimate.
@@ -345,16 +353,19 @@ export default function Insights({
                           onClick={() => reopen(c.chat)}
                           title="Open saved conversation"
                         >
-                          <span>{labels.get(c.chat)}</span> ↗
+                          <span>{labels.get(c.chat)}</span>{" "}
+                          <ArrowUpRight size={16} />
                         </button>
                       )}
                     </td>
-                    <td>{c.sentiment ?? "—"}</td>
-                    <td>{c.source}</td>
-                    <td>{c.responses}</td>
-                    <td>{c.tokens}</td>
-                    <td>{c.cost.toFixed(6)}</td>
-                    <td>{new Date(c.latest).toLocaleString()}</td>
+                    <td data-label="Sentiment">{c.sentiment ?? "—"}</td>
+                    <td data-label="Source">{c.source}</td>
+                    <td data-label="Responses">{c.responses}</td>
+                    <td data-label="Tokens">{c.tokens}</td>
+                    <td data-label="Est. USD">{c.cost.toFixed(6)}</td>
+                    <td data-label="Last active">
+                      {new Date(c.latest).toLocaleString()}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -362,7 +373,7 @@ export default function Insights({
           </section>
         )}
         <section className="panel table">
-          <h3>Conversation activity</h3>
+          <h2>Conversation activity</h2>
           <p>
             {stats.input} input · {stats.output} output tokens
           </p>
@@ -391,21 +402,21 @@ export default function Insights({
                       {t.chat.slice(0, 8)}
                     </button>
                   </td>
-                  <td>
+                  <td data-label="Sent">
                     {new Date(t.time).toLocaleTimeString([], {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}
                   </td>
-                  <td>
+                  <td data-label="Topic">
                     {t.category}
                     {t.gap ? " · gap" : ""}
                   </td>
-                  <td>{t.feedback || "—"}</td>
-                  <td>{inferred(t) || "—"}</td>
-                  <td>{totals([t]).tokens}</td>
-                  <td>{totals([t]).cost}</td>
-                  <td>{t.ms} ms</td>
+                  <td data-label="Feedback">{t.feedback || "—"}</td>
+                  <td data-label="AI mood">{inferred(t) || "—"}</td>
+                  <td data-label="Tokens">{totals([t]).tokens}</td>
+                  <td data-label="Est. USD">{totals([t]).cost}</td>
+                  <td data-label="Time">{t.ms} ms</td>
                 </tr>
               ))}
             </tbody>
