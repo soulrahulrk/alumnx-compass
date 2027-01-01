@@ -8,10 +8,10 @@ from playwright.sync_api import sync_playwright
 site = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3217"
 Path(".local").mkdir(exist_ok=True)
 
-# The pixels on the page look like text, but there is no PDF text layer.
+# A blank image should offer manual entry even after OCR.
 with pymupdf.open() as source, pymupdf.open() as scan:
     page = source.new_page()
-    page.insert_text((55, 80), "Fictional Candidate - AI Engineer. Python, SQL, FastAPI.")
+    page.draw_rect((55, 50, 120, 110))
     image = page.get_pixmap()
     scan.new_page().insert_image(page.rect, pixmap=image)
     payload = scan.tobytes()
@@ -29,8 +29,8 @@ with sync_playwright() as p:
         })
         with tab.expect_response("**/api/chat") as read:
             tab.get_by_role("button", name="Find jobs", exact=True).click()
-        assert read.value.status == 400 and read.value.json()["manual"]
-        tab.locator('footer [role=alert]').wait_for()
+        assert read.value.status == 202 and read.value.json()["scan"]
+        tab.locator('footer [role=alert]').wait_for(timeout=70000)
         tab.get_by_role("button", name="Enter profile").click()
         modal = tab.get_by_role("dialog")
         modal.get_by_label("Target role").fill("AI Engineer")

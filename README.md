@@ -1,6 +1,6 @@
 # Compass · Alumnx career assistant
 
-[Try the live application](https://alumnx-compass-two.vercel.app) · [Agent flowchart](docs/Compass-Architecture.png) · [Evaluation run](docs/evaluation.txt)
+[Try Compass](https://alumnx-compass-two.vercel.app) · [Architecture PDF](docs/architecture.pdf) · [Evaluation run](docs/evaluation.txt)
 
 Compass answers questions from the Alumnx overview, extracts a candidate profile from a résumé, and ranks real opportunities retrieved through Alumnx Jobs MCP. Open **Insights** for the activity of the current browser. No sign-in is required to test the main flow.
 
@@ -9,9 +9,15 @@ Compass answers questions from the Alumnx overview, extracts a candidate profile
 To test without personal data, choose **Attach sample PDF** on the home screen, then press **Find jobs**. The [fictional sample résumé](public/sample-resume.pdf) uses the regular parsing, extraction and job search path. You can also choose **Enter profile** to skip the file entirely.
 
 1. Select **Explore programs**. Open the page 7 excerpt, then the full page. Ask “Does that guarantee a job?” and “Can I pay by EMI?”.
-2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Click the profile heading to check the extracted qualifications and skills. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
+2. Upload your own or a fictional PDF, DOCX or DOC up to 3 MB. Clear, image-only English PDFs of up to three pages support automatic OCR. Click the profile heading to check the extracted qualifications and skills. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
 3. The first two ranked matches appear immediately. Use **Show more jobs** to reveal the remaining listings. Select **Compare jobs** when two or more roles are available. Change either selection, expand **Fit** to review matched skills, gaps and points, and check a listing on Alumnx. Try “Remote only” or “Which skills am I missing?”. Reload to resume the conversation.
 4. Rate one response. In **Insights**, filter by chat and inspect **Needs attention** for the EMI question. Compare explicit feedback to inferred sentiment and check the cost per interaction. Open **Details** below an answer for its token usage and cost. **Usage** at the top of the chat shows conversation totals. Team analytics require **Insights → Team insights → Unlock** and the private admin password. Reviewers can use all three core features without it.
+
+## How a request moves through Compass
+
+[01 · Agent architecture](docs/Compass-Architecture.png) · [02 · Job matching and a worked score](docs/Job-Matching.png) · [03 · Answer checks and feedback](docs/Answers-and-Feedback.png)
+
+![Compass agent routing, document handling, MCP tools and private analytics](docs/Compass-Architecture.png)
 
 ## Local setup
 
@@ -22,7 +28,7 @@ npm ci
 node -e "require('fs').copyFileSync('.env.example','.env.local',1)"
 ```
 
-Populate the local environment file. Never commit this file.
+Populate the local environment file. Never commit this file. The npm postinstall step copies the locked PDF and English OCR assets into `public/ocr`. If install scripts are disabled, run `node scripts/ocr-assets.mjs` before starting or building the app.
 
 | Variable | Purpose |
 | --- | --- |
@@ -43,9 +49,10 @@ Open http://localhost:3000. For production use `npm run build` followed by `npm 
 - **One Next.js service** keeps credentials and tool execution server-side. The router limits access to two read-only functions. The model never selects arbitrary endpoints. Only links returned by the portal under its job path appear on cards.
 - **Small, auditable knowledge index.** The supplied overview's content pages 2–17 are indexed by page in lib/overview.json. Weighted keyword scores, topic boosts and conversation context select two or three relevant excerpts from the indexed pages. Common policy questions and curriculum rows have deterministic paths. This avoids a separate vector service for 16 pages. Paraphrases and multilingual queries may retrieve weaker evidence. A cited page still needs human verification.
 - **Memory.** Browser local storage holds conversations and extracted profiles. Repeated source pages are stored once. The server sees bounded conversation context, including the start and most recent turns, plus structured profile data. History persists in the same browser, without cross-device sync. Delete chats before leaving a shared device.
-- **Documents.** The server parses text in memory, removes common emails, phone numbers and URLs and sends text to NVIDIA. This does not guarantee anonymization. Use only your own or fictional documents. Scanned images require OCR outside this app. Original files are never placed in the analytics store.
+- **Documents.** The server parses the uploaded file in memory, removes common emails, phone numbers and URLs and sends text to NVIDIA. This is partial redaction. Use only your own or fictional documents. Original files are never placed in the analytics store.
+- **Scanned PDFs.** When a valid PDF has fewer than 35 characters of embedded text, Compass can run PDF.js and Tesseract.js in the browser. The app serves the worker and language data itself. Only the extracted text goes back on the second request. The scan runs on demand, one page at a time, with a 60-second timeout. The English reader supports up to three pages. Check the extracted profile before relying on it. Mixed text/image files with enough embedded text skip OCR. For a locked file or a poor scan, choose **Enter profile**.
 - **Matching.** A résumé search and a keyword search run concurrently. Explicit role changes use keyword results to avoid mixing unrelated recommendations. Merge duplicate listings by portal URL and combine supported location, entry-level eligibility and work-mode filters before ranking up to six jobs. The heuristic awards up to 35 points for coverage, 25 for skill evidence, 20 for title overlap and 20 for entry-level compatibility. Senior roles receive a 45-point penalty for junior profiles. Scores describe observed overlap and cannot predict hiring. Sparse listings can distort scores. Skill gaps refer only to the extracted profile.
-- **Search follow-ups.** “Remove the remote filter” keeps the city and experience filters. “Clear filters” removes all three. For an empty keyword search like “React developer,” Compass can retry once using the recognized technology and labels any broader results. The portal can match a description even when the job title differs.
+- **Search follow-ups.** “Remove the remote filter” keeps the city and experience filters. “Clear filters” removes all three. For an empty keyword search like “React developer,” Compass retries once using the recognized technology. It checks titles and available skill evidence before ranking. If no listing confirms React, it shows at most three related development roles with an explicit warning. React Native alone does not qualify as web React.
 - **Explaining results.** The browser sends the latest six or fewer job summaries in their displayed order. A bounded, validated snapshot lets Compass answer common questions about specific listings, scores and skill gaps without re-running the search. These explanations use the saved results, which may change on the portal. The only model call for this path is sentiment classification.
 - **Analytics.** Private Blob stores pseudonymous response metrics, feedback and stage timings without raw questions, chat text or files. The admin view is limited to the latest 100 responses. Without Blob, local metrics are process-local. Message ratings and model sentiment are independent. A response without a vote is excluded from the satisfaction denominator. If sentiment inference fails, no inferred vote is counted. Per-stage costs are unavailable for older stored events.
 - **Cost.** NVIDIA reports input and output tokens. Estimated cost uses [published serverless rates](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b?setup=agents) of $0.05 and $0.16 per million respectively. Credits, infrastructure and any portal-side model use are excluded. Local retrieval and parsing use zero LLM tokens.
@@ -74,7 +81,7 @@ node --env-file=.env.local --import tsx scripts/check-mcp.ts
 
 The evaluation uses live inference and can consume credits. The 30 cases check expected answer fragments and source pages or explicit gaps. They are regression examples used during development, not a held-out benchmark. They do not grade every claim. Provider availability and model variability affect results. The MCP check lists only allowed tool schemas.
 
-For optional Python tools install dependencies with `python -m pip install -r scripts/requirements.txt` and use a local Chrome installation. Run `python scripts/history_checks.py http://localhost:3217` against a local server to test reloads, tabs, stale controls and failed feedback requests with simulated replies. Run `python scripts/smoke.py https://alumnx-compass-two.vercel.app` for a live browser test that creates synthetic interactions and votes. Use `python scripts/diagram.py` to render the architecture and `python scripts/ingest.py` to rebuild the index from the original overview in Downloads.
+For optional Python tools install dependencies with `python -m pip install -r scripts/requirements.txt` and use a local Chrome installation. Run `python scripts/history_checks.py http://localhost:3217` against a local server to test reloads, tabs, stale controls and failed feedback requests with simulated replies. Run `python scripts/smoke.py https://alumnx-compass-two.vercel.app` for a live browser test that creates synthetic interactions and votes. On Windows with Segoe UI, Georgia and Consolas fonts, use `python scripts/diagram.py` to render the architecture and `python scripts/ingest.py` to rebuild the index from the original overview in Downloads.
 
 
 
@@ -86,7 +93,7 @@ Run `python scripts/guide_checks.py http://localhost:3217` to test the guide’s
 
 With the sample PDF, ask “Compare the first two jobs. Which should I apply to first and why?” Reload, then ask “Which skills am I missing for the first job and how can I learn them in the Accelerator?” The answer uses the last displayed listings in their original order. It maps known skill names to the weekly projects on page 6 and flags skills without a confirmed week. Suggested practice tasks are guidance. The number of postings checked counts distinct portal URLs with a title before filtering and ranking.
 
-Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadable scans, the manual profile path, feedback, reopening a saved chat and the sample PDF. It checks that the first link is visible at four sizes and that expanding the list preserves every original job URL. This creates synthetic activity. If AI extraction times out or returns unusable data, Compass tries a basic text match from recognizable titles, skills, education and experience. It labels that result for review and skips the search when evidence is insufficient. Profiles hold up to 35 distinct skills. The user can edit the list before refreshing the results. A scanned or protected file needs a text-based copy or manual entry.
+Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadable scans, the manual profile path, feedback, reopening a saved chat and the sample PDF. It checks that the first link is visible at four sizes and that expanding the list preserves every original job URL. This creates synthetic activity. If AI extraction times out or returns unusable data, Compass tries a basic text match from recognizable titles, skills, education and experience. It labels that result for review and skips the search when evidence is insufficient. Profiles hold up to 35 distinct skills. The user can edit the list before refreshing the results. Run `python scripts/scan_checks.py http://localhost:3217` to verify a two-page, image-only résumé, cancellation, and the page limit. This uses the real services with fictional data.
 
 The conversation summary uses the most recently rated response in each chat within the selected time range. Where there is no rating it shows the most recent available AI estimate. Stage calls count recorded stage executions. Only this browser's own Insights view can reopen saved conversations. Team Insights uses anonymous chat identifiers and cannot display chat content.
 

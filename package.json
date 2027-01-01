@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Alumnx conversational career assistant",
   "scripts": {
+    "postinstall": "node scripts/ocr-assets.mjs",
     "test": "tsx --test tests/*.test.ts",
     "dev": "next dev",
     "build": "next build",
@@ -14,12 +15,15 @@
     "@fontsource-variable/dm-sans": "^6.0.2",
     "@fontsource-variable/source-serif-4": "^6.0.3",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tesseract.js-data/eng": "1.0.0",
     "@vercel/blob": "^3.0.1",
     "fflate": "^0.8.4",
     "lucide-react": "^1.98.0",
     "next": "^16.5.3",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "7.0.0",
     "unpdf": "^3.1.1",
     "word-extractor": "^1.0.4",
     "zod": "^4.6.7"

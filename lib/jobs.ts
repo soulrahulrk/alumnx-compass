@@ -138,6 +138,7 @@ export function rankWithCounts(
   profile?: Profile,
   filter: string | string[] = "",
   keyword = "",
+  technology?: string,
 ) {
   const filters = Array.isArray(filter) ? filter : filter ? [filter] : [];
   const candidateSkills = new Set(
@@ -148,6 +149,7 @@ export function rankWithCounts(
     Record<string, unknown> & { skills: string[] }
   >();
   const result: Job[] = [];
+  const related: Job[] = [];
   let screened = 0;
   for (const r of rows) {
     const url = String(
@@ -293,7 +295,8 @@ export function rankWithCounts(
           Object.values(points).reduce((sum, n) => sum + n, 0),
         )
       : null;
-    result.push({
+    if (score === 0) continue;
+    const job: Job = {
       url,
       title,
       location,
@@ -305,22 +308,80 @@ export function rankWithCounts(
       experience,
       mode,
       reason,
-    });
+    };
+    if (technology) {
+      // Keyword results often contain only a title and location. A hit in
+      // the portal is insufficient evidence that a role requires the skill.
+      const tech = skillKey(technology);
+      const evidence = inferSkills(body, [tech]).some(
+        (s) => skillKey(s) === tech,
+      );
+      if (!evidence) {
+        if (
+          tech === "react" &&
+          /\b(?:react[ -]?native|mobile|ios|android)\b/i.test(body)
+        )
+          continue;
+        const family =
+          tech === "react"
+            ? /\b(?:front[ -]?end|full[ -]?stack|web|ui|software)\b/i
+            : /\b(?:full[ -]?stack|back[ -]?end|software)\b/i;
+        if (
+          family.test(title) &&
+          /\b(?:engineer|developer|development|intern)\b/i.test(title)
+        )
+          related.push(job);
+        continue;
+      }
+    }
+    result.push(job);
   }
   // The portal also matches descriptions. Prefer title hits within the same
   // score, especially for an unranked keyword search.
   const terms = keyword.toLowerCase().split(/\s+/).filter(Boolean);
   const relevance = (title: string) =>
     terms.filter((word) => has(title, word)).length;
-  const jobs = result
-    .filter((j) => j.score === null || j.score > 0)
+  const relatedOnly = !result.length && !!related.length;
+  const priority = (title: string) => {
+    if (!technology) return 0;
+    if (relatedOnly && skillKey(technology) === "react")
+      return /\b(?:front[ -]?end|web|ui)\b/i.test(title)
+        ? 2
+        : /\bfull[ -]?stack\b/i.test(title)
+          ? 1
+          : 0;
+    return +inferSkills(title, [technology]).some(
+      (s) => skillKey(s) === skillKey(technology),
+    );
+  };
+  const jobs = (relatedOnly ? related : result)
     .sort(
       (a, b) =>
         (b.score || 0) - (a.score || 0) ||
+        priority(b.title) - priority(a.title) ||
         relevance(b.title) - relevance(a.title),
     )
-    .slice(0, 6);
-  return { jobs, screened };
+    .slice(0, relatedOnly ? 3 : 6);
+  return { jobs, screened, relatedOnly };
+}
+
+export function widerSummary(
+  query: string,
+  tech: string,
+  count: number,
+  relatedOnly: boolean,
+) {
+  const n = count === 1 ? "role" : "roles";
+  const prefix =
+    query.toLowerCase() === tech.toLowerCase()
+      ? ""
+      : `No exact results for “${query}”. `;
+  return (
+    prefix +
+    (relatedOnly
+      ? `${count} related ${n} from the “${tech}” search. Check the listings to confirm ${tech} is required.`
+      : `${count} ${n} mentioning ${tech}.`)
+  );
 }
 export function rank(...args: Parameters<typeof rankWithCounts>): Job[] {
   return rankWithCounts(...args).jobs;
@@ -432,14 +493,21 @@ export async function search(
     );
     if (!completed.length) throw Error("search failed");
     const expected = profile && !explicitRole ? 2 : 1;
+    const broader = completed.find((r) => r.broader)?.broader;
+    const technology =
+      broader ??
+      ((!profile || explicitRole) && skillKey(keyword) === "react"
+        ? keyword
+        : undefined);
     return {
       ...rankWithCounts(
         completed.flatMap((r) => r.rows),
         profile,
         filter,
         keyword,
+        technology,
       ),
-      broader: completed.find((r) => r.broader)?.broader,
+      broader: technology,
       partial: completed.length < expected,
     };
   } finally {

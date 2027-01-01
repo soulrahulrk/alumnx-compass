@@ -4,6 +4,15 @@ import type { Profile, Stage } from "./types";
 import { extractText } from "unpdf";
 import { unzipSync, strFromU8 } from "fflate";
 import { basicProfile } from "./basic-profile";
+import { maxScanPages, maxScanText } from "./scan";
+export class ScanRequired extends Error {}
+
+export function readScan(value: unknown) {
+  if (typeof value !== "string" || value.length > maxScanText) return "";
+  const text = redact(value.replace(/\0/g, "").trim());
+  return text.length >= 35 ? text : "";
+}
+
 export async function readResume(file: File) {
   if (file.size > 3000000) throw Error("size");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -12,6 +21,10 @@ export async function readResume(file: File) {
   if (/\.pdf$/i.test(file.name) && magic === "25504446") {
     const doc = await extractText(bytes, { mergePages: true });
     text = doc.text;
+    // Only a successfully parsed, text-poor PDF can trigger OCR. A damaged
+    // or password-protected file should go straight to the manual option.
+    if (text.trim().length < 35 && doc.totalPages <= maxScanPages)
+      throw new ScanRequired();
   } else if (/\.docx$/i.test(file.name) && magic === "504b0304") {
     const xml = unzipSync(bytes, {
       filter: (f) => f.name === "word/document.xml" && f.originalSize < 4000000,

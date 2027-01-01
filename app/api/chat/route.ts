@@ -1,8 +1,14 @@
 import { z } from "zod";
 import { after } from "next/server";
 import { answer, profileSchema, redact, sentiment } from "../../../lib/ai";
-import { analyze, readResume } from "../../../lib/resume";
-import { matchAdvice, search } from "../../../lib/jobs";
+import {
+  analyze,
+  readResume,
+  readScan,
+  ScanRequired,
+} from "../../../lib/resume";
+import { scanHelp } from "../../../lib/scan";
+import { matchAdvice, search, widerSummary } from "../../../lib/jobs";
 import { blocked, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
 import { jobRequest, needsProfile } from "../../../lib/intent";
@@ -43,6 +49,9 @@ export async function POST(req: Request) {
   if (!parsed.success)
     return error("Please shorten your message or start a new conversation.");
   const { chat, q, previous, revised } = parsed.data;
+  const scan = data?.get("scanText") ?? null;
+  if (scan !== null && (revised || data?.has("file")))
+    return error("Send one résumé at a time.");
   let { profile, history } = parsed.data;
   let searchIssue: "portal" | "partial" | undefined;
   if (revised) {
@@ -63,7 +72,8 @@ export async function POST(req: Request) {
   const file = data?.get("file");
   if (file !== null && file !== undefined && !(file instanceof File))
     return error("Invalid attachment.");
-  if (!q && !file) return error("Enter a message.");
+  const attachment = file instanceof File || scan !== null;
+  if (!q && !attachment) return error("Enter a message.");
   let category = topicFor(q);
   let result: Pick<
     Reply,
@@ -78,19 +88,25 @@ export async function POST(req: Request) {
     | "filters"
   >;
   let unrelatedFile = false;
-  if (file instanceof File) {
-    const text = await readResume(file).catch(() => "");
-    if (!text)
+  if (attachment) {
+    let text;
+    try {
+      text = file instanceof File ? await readResume(file) : readScan(scan);
+    } catch (reason) {
+      if (reason instanceof ScanRequired && data?.get("canScan") === "1")
+        return Response.json({ scan: true }, { status: 202 });
       return Response.json(
         {
           manual: true,
           error:
-            "I couldn’t read the text in this file. For a scan or locked PDF, enter your profile below or use a text-based PDF, DOC or DOCX under 3 MB.",
+            "Use an unlocked PDF or Word file under 3 MB, a clear English scan of up to 3 pages, or choose Enter profile.",
         },
         { status: 400 },
       );
+    }
+    if (!text) return error(scanHelp);
     stages.push({
-      name: "Document parsing",
+      name: scan === null ? "Document parsing" : "OCR text validation",
       input: 0,
       output: 0,
       ms: Date.now() - time,
@@ -107,11 +123,11 @@ export async function POST(req: Request) {
           redact(q),
           previous ? redact(previous) : undefined,
           profile,
-          file instanceof File,
+          attachment,
           parsed.data.filters,
         );
   const snapshot =
-    !file && !revised && previous ? parsed.data.listings : undefined;
+    !attachment && !revised && previous ? parsed.data.listings : undefined;
   const lesson = learningAnswer(q, snapshot);
   const explanation = lesson?.answer ?? listingAnswer(q, snapshot);
   if (unrelatedFile) {
@@ -146,7 +162,7 @@ export async function POST(req: Request) {
       ),
     };
   } else if (
-    !file &&
+    !attachment &&
     !profile &&
     ((/\b(resume|cv)\b|résumé/i.test(q) &&
       /review|upload|match|analy[sz]e|attached|check|based on/i.test(q)) ||
@@ -159,18 +175,20 @@ export async function POST(req: Request) {
       mode: "Upload help",
       mood: await sentiment(redact(q), stages),
       answer:
-        "Use the paperclip next to the message box to attach your own or a fictional résumé. Choose a text-based PDF, DOCX or DOC up to 3 MB, then press Send. I’ll extract your profile and look for matching roles on Alumnx Jobs.",
+        "Use the paperclip to attach your own or a fictional résumé (PDF, DOCX or DOC up to 3 MB), then press Find jobs. I can also read clear English scans of up to 3 PDF pages.",
       sources: [],
       gap: false,
     };
   } else if (intent) {
-    category = file || revised ? "Résumé" : "Job search";
+    category = attachment || revised ? "Résumé" : "Job search";
     const { query, filters, explicitRole } = intent;
     const filter = filters.join(" · ");
     let jobs: Job[] = [];
     let message = "";
     let searchSummary: string | undefined;
     const notices: string[] = [];
+    if (scan !== null)
+      notices.push("Scanned PDF. Check your role and skills in Edit profile.");
     const begin = Date.now();
     // Editing a form has no user utterance to classify.
     const inferred = revised
@@ -185,11 +203,6 @@ export async function POST(req: Request) {
       const response = await search(query, profile, filters, explicitRole);
       const limit = q.match(/\b(?:top|first)\s+([1-6])\b/i)?.[1];
       jobs = limit ? response.jobs.slice(0, Number(limit)) : response.jobs;
-      if (response.broader && jobs.length) {
-        notices.push(
-          `No exact results for “${query}”. Showing jobs that mention “${response.broader}”.`,
-        );
-      }
       if (response.partial) {
         searchIssue = "partial";
         notices.push(
@@ -211,7 +224,16 @@ export async function POST(req: Request) {
           profile && !explicitRole && category === "Résumé"
             ? ""
             : ` for ${query}`;
-        searchSummary = `${jobs.length} ${noun}${term}${count}${filter ? " · " + filter : ""}`;
+        searchSummary =
+          (response.broader
+            ? widerSummary(
+                query,
+                response.broader,
+                jobs.length,
+                response.relatedOnly,
+              )
+            : `${jobs.length} ${noun}${term}${count}`) +
+          (filter ? " · " + filter : "");
         message =
           searchSummary +
           "\n\n" +

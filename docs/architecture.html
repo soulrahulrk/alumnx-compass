@@ -1,44 +1,24 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Compass | Agent architecture</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compass | Architecture</title>
 <style>
-@page{size:A4;margin:0}
-*{box-sizing:border-box}body{width:210mm;margin:0;background:#f5f8f6;color:#113b37;font:14px/1.42 Arial,sans-serif;print-color-adjust:exact}
-main{padding:38px 42px}
-header{display:flex;justify-content:space-between;color:#217560;font:bold 11px Arial;letter-spacing:1.7px;border-bottom:1px solid #b1cec3;padding-bottom:16px}
-h1{font-size:34px;letter-spacing:-1.5px;margin:18px 0 3px}
-p{margin:0 0 16px;color:#506a66}
-section{border:1px solid #bdd5cd;border-radius:12px;padding:12px 17px;background:white}
-h2{font-size:16px;margin:0 0 3px}
-.dark{background:#103c37;color:white;border-color:#103c37}
-.arrow{text-align:center;line-height:27px;color:#19755d;font-size:21px;font-weight:bold}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
-.row section{font-size:13px;padding:14px}
-b{color:#12725e}em{font:700 10px Arial;letter-spacing:1px;color:#217560;display:block;margin-bottom:8px}
-.line{height:16px;border:1.5px solid #19755d;margin:0 16.66%;border-bottom:0;position:relative}
-.line:before{content:"";position:absolute;height:16px;left:50%;border-left:1.5px solid #19755d}
-.reverse{transform:rotate(180deg)}
-.join{text-align:center;line-height:14px;color:#19755d}
-.mint{background:#d9f3e7}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-footer{border-top:1px solid #b1cec3;padding-top:13px;margin-top:20px;color:#506a66;font-size:12px}
-</style><main>
-<header><span>COMPASS &nbsp; / &nbsp; ALUMNX AI LABS</span><span>FDE TALENT HUNT &nbsp; • &nbsp; 2027</span></header>
-<h1>Compass · How the assistant works</h1>
-<p>One chat for course questions, résumé review and job discovery.</p>
-<section><h2>01 &nbsp; Chat in the browser</h2>Next.js and TypeScript send the question, recent context and optional résumé to a server route over HTTPS. This browser keeps chat history and the extracted profile between visits.</section>
-<div class="arrow">↓</div>
-<section class="dark"><h2>02 &nbsp; Agent orchestrator on Vercel</h2>Validate the request and file size. Apply a per-instance request limit. Route by attachment, intent and prior job search. Server tools<br><b style="color:#9fe8cf">search_jobs_by_keyword &nbsp; • &nbsp; search_jobs_by_resume</b></section>
-<div class="join">│</div><div class="line"></div>
-<div class="row">
-<section><em>A &nbsp; / &nbsp; KNOWLEDGE</em><h2>Find evidence</h2>Use verified facts or retrieve 2–3 page excerpts from the Alumnx overview. NVIDIA Nemotron 3.5 Lightning drafts a cited reply. If evidence is missing, flag the gap and offer a contact.</section>
-<section><em>B &nbsp; / &nbsp; RÉSUMÉ UPLOAD</em><h2>Build a profile</h2>Parse PDF with unpdf, DOCX with fflate or DOC with word-extractor in memory. Strip common contact details. Nemotron extracts skills, education, experience and a target role. Pass the profile to the search path.<br><br><b>Profile → C</b></section>
-<section><em>C &nbsp; / &nbsp; JOB REQUEST</em><h2>Search Alumnx Jobs</h2>Call the read-only keyword and résumé tools via MCP. Merge duplicates, filter by location, work mode and seniority, and rank by skill, title and experience fit. Keep the portal URLs.</section>
-</div>
-<div class="line reverse"></div><div class="join">│</div>
-<section class="mint"><h2>03 &nbsp; Assemble the response</h2>Return an answer with source pages or job cards with match reasons and skill gaps. Record tokens and estimated USD cost per stage, answer and conversation.</section>
-<div class="arrow">↓</div>
-<div class="split">
-<section><h2>04 &nbsp; Collect feedback</h2>The user can select Happy, Neutral or Not happy. Nemotron estimates sentiment from context separately. A missing vote remains missing.</section>
-<section><h2>05 &nbsp; Review insights</h2>Private Vercel Blob stores event metrics without chat text or résumés. Insights separates human votes from inferred sentiment and shows cost, trends and chat activity.</section>
-</div>
-<footer>Operational boundaries &nbsp; · &nbsp; Server-only credentials. No job posting. No file archive. Team metrics require an admin password.</footer>
-</main></html>
+  body { margin: 0 auto; max-width: 1080px; background: #fcfcf9; color: #162d36; font: 16px/1.5 system-ui, sans-serif }
+  nav { display: flex; flex-wrap: wrap; gap: 1em; padding: 1em 4.5% }
+  a { color: #006553 }
+  img { display: block; width: 100%; height: auto }
+  @media print { nav {display: none} img {break-inside: avoid; break-after: page} }
+</style>
+<nav aria-label="Architecture">
+  <a href="#agent">Agent</a>
+  <a href="#matches">Job matching</a>
+  <a href="#feedback">Answers and feedback</a>
+  <a href="architecture.pdf">All three diagrams (PDF)</a>
+</nav>
+<main>
+  <img id="agent" src="Compass-Architecture.png" alt="The React chat routes requests through the Next.js agent to the program overview, NVIDIA Nemotron and two read-only Alumnx Jobs tools.">
+  <img id="matches" src="Job-Matching.png" alt="A structured profile and a keyword query run in parallel. A worked example explains each component of a 66-point job match.">
+  <img id="feedback" src="Answers-and-Feedback.png" alt="An answer cites verified evidence or flags a missing policy. Team insights separate user ratings, AI estimates and stage costs.">
+</main>
+</html>

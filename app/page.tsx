@@ -29,6 +29,7 @@ import { passage } from "../lib/excerpts";
 import Insights, { totals } from "./Insights";
 import { byStage } from "../lib/usage";
 import { useChats } from "./useChats";
+import { scanHelp } from "../lib/scan";
 import Scene, { CompassMark, Contours } from "./Scene";
 import { gaps } from "../lib/gaps";
 const prompts = [
@@ -243,6 +244,9 @@ export default function Home() {
   const [info, show] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
   const [manual, setManual] = useState(false);
+  const [scanProgress, setScanProgress] = useState("");
+  const scanController = useRef<AbortController | null>(null);
+  useEffect(() => () => scanController.current?.abort(), []);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (manual) dialog.current?.showModal();
@@ -302,7 +306,7 @@ export default function Home() {
     const last = box.querySelector("article:last-child");
     if (last && !pending) last.scrollIntoView({ block: "start" });
     else box.scrollTop = box.scrollHeight;
-  }, [active, turns.length, pending, dash]);
+  }, [active, turns.length, pending, dash, scanProgress]);
   function open(id: string) {
     select(id);
     toggle(false);
@@ -366,15 +370,48 @@ export default function Home() {
         filters: updated ? undefined : latestSearch?.filters,
       }),
     );
-    if (file && !updated) form.set("file", file);
+    if (file && !updated) {
+      form.set("file", file);
+      if (/\.pdf$/i.test(file.name)) form.set("canScan", "1");
+    }
     returnFocus.current =
       !updated && !window.matchMedia("(pointer: coarse)").matches;
     wait(label);
     warn("");
     if (!updated) type("");
     try {
-      const res = await fetch("/api/chat", { method: "POST", body: form });
-      const data = await res.json();
+      const submit = () => fetch("/api/chat", { method: "POST", body: form });
+      let res = await submit();
+      let data = await res.json();
+      if (res.status === 202 && data.scan === true && file && !updated) {
+        const controller = new AbortController();
+        scanController.current = controller;
+        const timeout = window.setTimeout(
+          () => controller.abort("timeout"),
+          60000,
+        );
+        setScanProgress("Loading the scan reader…");
+        try {
+          const { scanPdf } = await import("./readScan");
+          const text = await scanPdf(file, setScanProgress, controller.signal);
+          controller.signal.throwIfAborted();
+          form.delete("file");
+          form.delete("canScan");
+          form.set("scanText", text);
+        } catch {
+          throw Error(
+            controller.signal.reason === "cancel"
+              ? "Scan cancelled. Choose Enter profile to search without a file."
+              : scanHelp,
+          );
+        } finally {
+          window.clearTimeout(timeout);
+          scanController.current = null;
+          setScanProgress("");
+        }
+        res = await submit();
+        data = await res.json();
+      }
       if (!res.ok) throw Error(data.error || "Please retry.");
       const saved = await update((old) => {
         const current = old.find((t) => t.id === id)?.turns;
@@ -687,9 +724,24 @@ export default function Home() {
                 <>
                   <div className="bubble user">{pending}</div>
                   <div role="status" className="bubble bot pulse">
-                    {file
-                      ? "Reviewing your résumé and searching Alumnx Jobs…"
-                      : "Working on your question…"}
+                    {scanProgress ? (
+                      <>
+                        {scanProgress}{" "}
+                        <button
+                          type="button"
+                          className="manualLink"
+                          onClick={() =>
+                            scanController.current?.abort("cancel")
+                          }
+                        >
+                          Cancel scan
+                        </button>
+                      </>
+                    ) : file ? (
+                      "Reviewing your résumé and searching Alumnx Jobs…"
+                    ) : (
+                      "Working on your question…"
+                    )}
                   </div>
                 </>
               )}
@@ -808,8 +860,11 @@ export default function Home() {
           </form>
           {file ? (
             <small>
-              Use your own or a fictional résumé. NVIDIA receives the text and
-              Alumnx Jobs receives your profile. {enterProfile}
+              Use your own or a fictional résumé.{" "}
+              {file.name.toLowerCase().endsWith(".pdf") &&
+                "English scans up to 3 pages. "}
+              NVIDIA receives the text and Alumnx Jobs receives your profile.{" "}
+              {enterProfile}
             </small>
           ) : !welcome &&
             !turns.at(-1)?.profile &&
