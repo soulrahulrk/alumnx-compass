@@ -6,7 +6,7 @@ import { topicFor } from "../lib/review";
 import { passage } from "../lib/excerpts";
 import { source } from "../lib/knowledge";
 import { rank, keywordRows } from "../lib/jobs";
-import { blocked } from "../lib/events";
+import { rateLimit, retryAfter } from "../lib/events";
 import { analyze } from "../lib/resume";
 import type { Stage } from "../lib/types";
 
@@ -99,9 +99,31 @@ test("Week-specific dates, time commitments and fresh graduate guidance are grou
 test("A feedback vote does not consume a chat request", () => {
   const chat = new Request("http://localhost/api/chat", { method: "POST" });
   const rating = new Request("http://localhost/api/admin", { method: "POST" });
-  for (let i = 0; i < 25; i++) assert.equal(blocked(chat), false);
-  assert.equal(blocked(chat), true);
-  assert.equal(blocked(rating), false);
+  for (let i = 0; i < 25; i++) assert.equal(rateLimit(chat), undefined);
+  assert.equal(rateLimit(chat)?.status, 429);
+  assert.equal(rateLimit(rating), undefined);
+});
+
+test("Team reads have their own window, retry header and exact reset", () => {
+  const read = new Request("http://localhost/api/admin", {
+    headers: { "x-real-ip": "192.0.2.1" },
+  });
+  const start = Date.now();
+  for (let i = 0; i < 10; i++) assert.equal(retryAfter(read, start), 0);
+  const response = rateLimit(read)!;
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("Retry-After"), "60");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal(retryAfter(new Request(read, { method: "POST" }), start), 0);
+  assert.equal(
+    retryAfter(
+      new Request(read, { headers: { "x-real-ip": "192.0.2.2" } }),
+      start,
+    ),
+    0,
+  );
+  assert.equal(retryAfter(read, start + 59999), 1);
+  assert.equal(retryAfter(read, start + 60000), 0);
 });
 
 test("Extraction declines unrelated documents and redacts contact details in the returned profile", async (t) => {

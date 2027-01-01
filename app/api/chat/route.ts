@@ -9,7 +9,7 @@ import {
 } from "../../../lib/resume";
 import { scanHelp } from "../../../lib/scan";
 import { matchAdvice, search, widerSummary } from "../../../lib/jobs";
-import { blocked, save } from "../../../lib/events";
+import { rateLimit, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
 import { jobRequest, needsProfile } from "../../../lib/intent";
 import {
@@ -34,8 +34,8 @@ const input = z.object({
 const error = (message: string, status = 400) =>
   Response.json({ error: message }, { status });
 export async function POST(req: Request) {
-  if (blocked(req))
-    return error("Please wait a minute before sending more messages.", 429);
+  const limited = rateLimit(req);
+  if (limited) return limited;
   if (Number(req.headers.get("content-length")) > 3300000)
     return error("Choose a file smaller than 3 MB.", 413);
   const time = Date.now(),

@@ -380,7 +380,16 @@ export default function Home() {
     warn("");
     if (!updated) type("");
     try {
-      const submit = () => fetch("/api/chat", { method: "POST", body: form });
+      const submit = async () => {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          body: form,
+        });
+        // The platform can return an HTML or plain-text 429 before Next.js runs.
+        if (response.status === 429)
+          throw Error("Too many requests. Please try again in a minute.");
+        return response;
+      };
       let res = await submit();
       let data = await res.json();
       if (res.status === 202 && data.scan === true && file && !updated) {
