@@ -2,8 +2,18 @@ import { source } from "./knowledge";
 // High-stakes claims and ordered curriculum rows are deterministic.
 export function verified(q: string) {
   const hunt = /talent hunt|competition|internship|hackathon/i.test(q);
+  // Missing policies take priority even if the same question mentions a
+  // known fee, course or eligibility rule.
+  if (/refund|\bemis?\b|instal+ments?|stipend|scholarship/i.test(q))
+    return {
+      page: 0,
+      answer:
+        "The Alumnx overview doesn’t specify that policy or amount. Contact support@alumnx.com for confirmation.",
+    };
   if (
-    /who (is|was)|which company|where (did|does)|what role|what job/i.test(q)
+    /who (is|was)|which company|where (did|does)|(?:what|which) (?:role|job)/i.test(
+      q,
+    )
   ) {
     for (const page of [14, 15]) {
       const records = source(page)
@@ -107,12 +117,6 @@ export function verified(q: string) {
       page: 7,
       answer:
         "Alumnx does not guarantee a job. Both Accelerator plans include daily interview preparation and a personal referral for the top 10 graduates. The ₹25,000 plan adds placement training, mock interviews and placement support for deserving candidates.",
-    };
-  if (/refund|\bemi(s)?\b|stipend|scholarship/i.test(q))
-    return {
-      page: 0,
-      answer:
-        "The Alumnx overview doesn’t specify that. Contact support@alumnx.com for confirmation.",
     };
   if (
     /referrals?|compare|difference|pricing|cost|fees?|price|how much|list.*programs|what.*(?:plans|programs|courses).*offer/i.test(

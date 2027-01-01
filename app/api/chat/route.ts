@@ -7,7 +7,7 @@ import { blocked, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
 import { jobRequest } from "../../../lib/intent";
 import { price } from "../../../lib/usage";
-import { issueFor } from "../../../lib/review";
+import { issueFor, topicFor } from "../../../lib/review";
 import { validateEdits } from "../../../lib/profile";
 export const maxDuration = 60;
 const input = z.object({
@@ -58,19 +58,7 @@ export async function POST(req: Request) {
   if (file !== null && file !== undefined && !(file instanceof File))
     return error("Invalid attachment.");
   if (!q && !file) return error("Enter a message.");
-  let category = /price|cost|\bfees?\b|gst|plans?\b|refund|\bemi/i.test(q)
-    ? "Pricing"
-    : /course|accelerator|program|week|placement/i.test(q)
-      ? "Programs"
-      : /hunt|internship/i.test(q)
-        ? "Talent hunt"
-        : /career|fde|skill/i.test(q)
-          ? "Careers"
-          : /alumni|story|stories|graduate/i.test(q)
-            ? "Alumni"
-            : /founder|ceo|vijender|contact|email|office|company/i.test(q)
-              ? "Company"
-              : "General";
+  let category = topicFor(q);
   let result: Pick<
     Reply,
     | "answer"

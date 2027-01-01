@@ -120,7 +120,7 @@ export function fallback(q: string): [string, number[]] {
       "Alumnx doesn’t guarantee a job. The ₹25,000 plan includes placement training and mock interviews. Both Accelerator plans offer personal referrals to the top 10 graduates.",
       [7],
     ];
-  if (/found|ceo|vijender/i.test(q))
+  if (/\b(founder|founded|ceo|vijender)\b/i.test(q))
     return [
       "Vijender Pochampally, an IIT Guwahati graduate with over 20 years in tech, founded Alumnx AI Labs in 2024. He also teaches the live sessions.",
       [4],
@@ -130,7 +130,12 @@ export function fallback(q: string): [string, number[]] {
       "The six weeks cover LLM foundations, AI agents, production applications, RAG, enterprise knowledge systems and MCP. The Saturday capstone is the AI Orchard Agent.",
       [6],
     ];
-  if (/fee|cost|pric|course|program|plan|accelerator/i.test(q))
+  if (
+    /\b(accelerator|mentorship|placement support|standard plan|alumnx (?:programs?|courses?))\b/i.test(
+      q,
+    ) &&
+    /\b(fees?|costs?|pricing|prices?|how much)\b/i.test(q)
+  )
     return [
       "The six-week AI FDE Accelerator costs ₹20,060 for Standard or ₹25,000 with Placement Support, including GST. Personalised AI Mentorship for senior professionals costs ₹1,25,000.",
       [5, 7],

@@ -55,20 +55,97 @@ const skills =
   "Python,JavaScript,TypeScript,React,Node.js,Java,SQL,PostgreSQL,AWS,Azure,GCP,FastAPI,Django,RAG,LangChain,PyTorch,TensorFlow,Docker,Kubernetes,Git,Excel,Power BI,Machine Learning,LLM,Data Science".split(
     ",",
   );
-const has = (s: string, w: string) =>
+const pattern = (w: string) =>
   new RegExp(
-    "(^|[^a-z0-9])" +
+    "(^|[^a-z0-9+#])" +
       w.replace(/[.*+?^$}{()|[\]\\]/g, "\\$&") +
-      "s?($|[^a-z0-9])",
-    "i",
-  ).test(s);
+      "s?(?=$|[^a-z0-9+#])",
+    "ig",
+  );
+const has = (s: string, w: string) => pattern(w).test(s);
+const aliases = new Map([
+  ["llms", "llm"],
+  ["large language models", "llm"],
+  ["large language model", "llm"],
+  ["reactjs", "react"],
+  ["react.js", "react"],
+  ["react js", "react"],
+  ["nodejs", "node.js"],
+  ["node js", "node.js"],
+  ["js", "javascript"],
+  ["c sharp", "c#"],
+  ["csharp", "c#"],
+  ["postgres", "postgresql"],
+  ["ml", "machine learning"],
+  ["genai", "generative ai"],
+  ["gen ai", "generative ai"],
+  ["retrieval augmented generation", "rag"],
+  ["retrieval-augmented generation", "rag"],
+]);
+function skillKey(skill: string) {
+  const key = skill.trim().toLowerCase().replace(/\s+/g, " ");
+  return aliases.get(key) ?? key;
+}
+function uniqueSkills(names: string[]) {
+  return [
+    ...new Map(
+      names.filter((s) => s.trim()).map((s) => [skillKey(s), s.trim()]),
+    ).values(),
+  ];
+}
+// Reserve longer names first. A standalone mention elsewhere in the listing
+// can still count independently, for example "React and React Native".
+function inferSkills(text: string, extra: string[]) {
+  const candidates = Array.from(
+    new Set([
+      ...skills,
+      "C++",
+      "C#",
+      "React Native",
+      "SQL Server",
+      "Generative AI",
+      "Graph RAG",
+      "Hybrid RAG",
+      ...aliases.keys(),
+      ...extra.filter((s) => s.trim()),
+    ]),
+  ).sort((a, b) => b.length - a.length);
+  const found: string[] = [];
+  for (const name of candidates) {
+    const next = text.replace(pattern(name), "$1 ");
+    if (next !== text) found.push(name);
+    text = next;
+  }
+  return uniqueSkills(found);
+}
+function listedSkills(row: Record<string, unknown>) {
+  const structured = Array.isArray(row.skills) ? row.skills : [row.skills];
+  const labeled = [
+    row.description,
+    row.job_description,
+    row.requirements,
+  ].flatMap((text) =>
+    typeof text === "string"
+      ? [...text.matchAll(/\bSkills:[ \t]*([^|\r\n]+)/gi)].map((m) => m[1])
+      : [],
+  );
+  return [...structured, ...labeled].flatMap((s) =>
+    typeof s === "string" ? s.split(/[,;|\n]/) : [],
+  );
+}
 export function rank(
   rows: Record<string, unknown>[],
   profile?: Profile,
   filter: string | string[] = "",
 ): Job[] {
   const filters = Array.isArray(filter) ? filter : filter ? [filter] : [];
-  const combined = new Map<string, Record<string, unknown>>();
+  const candidateSkills = new Set(
+    profile?.skills.map(skillKey).filter(Boolean),
+  );
+  const combined = new Map<
+    string,
+    Record<string, unknown> & { skills: string[] }
+  >();
   const result: Job[] = [];
   for (const r of rows) {
     const url = String(
@@ -83,10 +160,14 @@ export function rank(
     );
     if (!/^https:\/\/alumnx\.com\/jobs\/[\w-]+$/.test(url)) continue;
     const existing = combined.get(url);
-    if (!existing) combined.set(url, r);
+    if (!existing) combined.set(url, { ...r, skills: listedSkills(r) });
     else
       combined.set(url, {
+        ...r,
         ...existing,
+        skills: [...existing.skills, ...listedSkills(r)],
+        experience: existing.experience || r.experience,
+        mode: existing.mode || r.mode,
         company: existing.company || r.company,
         location: existing.location || r.location,
         description: [existing.description, r.description]
@@ -108,7 +189,9 @@ export function rank(
       r.skills,
       r.requirements,
       r.experience,
-    ].join(" ");
+    ]
+      .filter(Boolean)
+      .join("\n");
     const experience = String(
       r.experience || body.match(/Experience:\s*([^|\n]+)/i)?.[1] || "",
     ).trim();
@@ -135,32 +218,14 @@ export function rank(
     )
       continue;
 
-    const listed = body
-      .match(/Skills:\s*([^|\n]+)/i)?.[1]
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
-    const names = (items: string[]) =>
-      Array.from(
-        new Map(
-          items.map((s) => [
-            s
-              .trim()
-              .toLowerCase()
-              .replace(/^llms$/, "llm"),
-            s.trim(),
-          ]),
-        ).values(),
-      ).filter(Boolean);
-    const required = names(listed || skills.filter((s) => has(body, s)));
-    const matched = (s: string) =>
-      profile?.skills.some((v) => has(v, s) || has(s, v));
-    const match = profile
-      ? names([
-          ...required.filter(matched),
-          ...profile.skills.filter((s) => !listed && has(body, s)),
-        ])
-      : [];
+    // Explicit portal skills outrank inference from the title. Match whole
+    // technologies or known aliases so e.g. C never earns credit for C++.
+    const listed = uniqueSkills(r.skills);
+    const required = listed.length
+      ? listed
+      : inferSkills(body, profile?.skills ?? []);
+    const matched = (s: string) => candidateSkills.has(skillKey(s));
+    const match = profile ? required.filter(matched) : [];
     const missing = profile ? required.filter((s) => !matched(s)) : [];
     const role = [...new Set(profile?.role.toLowerCase().split(/\s+/))].filter(
       (w) => w && has(title, w),
@@ -182,7 +247,7 @@ export function rank(
     );
     const junior = Number.isFinite(candidateYears)
       ? candidateYears < 2
-      : /fresher|student|intern|entry|no (work|professional)|academic project/i.test(
+      : /\bfreshers?\b|\bstudent\b|\bintern(?:ship)?\b|\bentry[- ]level\b|\b(?:no|zero) (?:prior |professional |work )*experience\b|academic project/i.test(
           profile?.experience || "",
         );
     const incompatible =
@@ -192,7 +257,7 @@ export function rank(
       ? "Experience requirement may exceed the profile"
       : junior && juniorRole
         ? "Entry-level evidence in the listing"
-        : !listed
+        : !listed.length
           ? "Limited skill details from the portal"
           : "Scored from listed skills and role";
     if (filters.includes("fresher") && senior) continue;

@@ -23,12 +23,12 @@ import {
   ChevronRight,
   GraduationCap,
 } from "lucide-react";
-import type { Thread, Turn, Mood, Profile } from "../lib/types";
+import type { Turn, Mood, Profile } from "../lib/types";
 import { CompareJobs, ProfileCard, Score } from "./JobTools";
 import { passage } from "../lib/excerpts";
 import Insights, { totals } from "./Insights";
 import { byStage } from "../lib/usage";
-import { compact, restore } from "../lib/history";
+import { useChats } from "./useChats";
 import Scene from "./Scene";
 import { gaps } from "../lib/gaps";
 const prompts = [
@@ -57,7 +57,6 @@ const prompts = [
     q: "What is an FDE and how do I become one?",
   },
 ];
-const key = "compass.v1";
 const clock = (time: number) =>
   new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 function Message({
@@ -65,12 +64,14 @@ function Message({
   vote,
   send,
   currentProfile,
+  latestSearch,
   disabled,
 }: {
   t: Turn;
   vote: (m: Mood) => void;
   send: (q: string, profile?: Profile) => void;
   currentProfile: boolean;
+  latestSearch: boolean;
   disabled: boolean;
 }) {
   const usage = totals([t]);
@@ -149,13 +150,15 @@ function Message({
             </a>
           </section>
         ))}
-        {(!!t.jobs?.length || !!t.filters?.length) && (
+        {latestSearch && (!!t.jobs?.length || !!t.filters?.length) && (
           <div className="tags">
             {[
               "Remote only",
               "Fresher only",
               ...(t.filters?.length ? ["Clear filters"] : []),
-              ...(t.profile ? ["Which skills am I missing?"] : []),
+              ...(t.profile && t.jobs?.length
+                ? ["Which skills am I missing?"]
+                : []),
             ].map((p) => (
               <button key={p} disabled={disabled} onClick={() => send(p)}>
                 {p}
@@ -214,17 +217,16 @@ function Message({
   );
 }
 export default function Home() {
-  const [threads, setThreads] = useState<Thread[]>([]),
-    [active, setActive] = useState(""),
-    [ready, init] = useState(false);
   const [q, type] = useState(""),
     [query, filter] = useState(""),
     [pending, wait] = useState(""),
     [error, warn] = useState("");
+  const { threads, active, select, update, temporary } = useChats(warn);
   const [panel, toggle] = useState(false),
     [dash, view] = useState(false),
     [file, attach] = useState<File>();
   const [info, show] = useState(false);
+  const votes = useRef(new Map<string, Promise<void>>());
   const upload = useRef<HTMLInputElement>(null),
     scroll = useRef<HTMLDivElement>(null);
   const turns = threads.find((t) => t.id === active)?.turns || [],
@@ -232,24 +234,7 @@ export default function Home() {
   const latestProfile = turns.findLast(
     (t) => t.category === "Résumé" && t.profile,
   )?.id;
-  useEffect(() => {
-    try {
-      const saved = restore(localStorage.getItem(key));
-      if (Array.isArray(saved)) {
-        setThreads(saved);
-        setActive(saved[0]?.id || "");
-      }
-    } catch {}
-    init(true);
-  }, []);
-  useEffect(() => {
-    if (ready)
-      try {
-        localStorage.setItem(key, compact(threads));
-      } catch {
-        warn("Browser storage full. Delete an old chat to keep saving.");
-      }
-  }, [threads, ready]);
+  const latestSearch = turns.findLast((t) => t.query);
   useEffect(() => {
     const box = scroll.current;
     if (!box) return;
@@ -258,7 +243,7 @@ export default function Home() {
     else box.scrollTop = box.scrollHeight;
   }, [active, turns.length, pending, dash]);
   function open(id: string) {
-    setActive(id);
+    select(id);
     toggle(false);
     type("");
     attach(undefined);
@@ -310,8 +295,8 @@ export default function Home() {
             : history,
         profile: updated ?? turns.at(-1)?.profile,
         revised: !!updated,
-        previous: updated ? undefined : turns.findLast((t) => t.query)?.query,
-        filters: updated ? undefined : turns.findLast((t) => t.query)?.filters,
+        previous: updated ? undefined : latestSearch?.query,
+        filters: updated ? undefined : latestSearch?.filters,
       }),
     );
     if (file) form.set("file", file);
@@ -322,14 +307,19 @@ export default function Home() {
       const res = await fetch("/api/chat", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw Error(data.error || "Please retry.");
-      setThreads((old) => {
-        const current = old.find((t) => t.id === id)?.turns ?? turns;
+      const saved = await update((old) => {
+        const current = old.find((t) => t.id === id)?.turns;
+        if (active && !current) return old;
         return [
-          { id, turns: [...current, { ...data, question: label }] },
+          { id, turns: [...(current ?? []), { ...data, question: label }] },
           ...old.filter((t) => t.id !== id),
         ];
       });
-      setActive(id);
+      if (saved.some((t) => t.id === id)) select(id);
+      else
+        warn(
+          "This chat was deleted in another tab. Start a new chat to continue.",
+        );
       attach(undefined);
     } catch (e) {
       warn(
@@ -343,29 +333,44 @@ export default function Home() {
     }
   }
   async function rate(turn: Turn, feedback: Mood) {
-    try {
-      const response = await fetch("/api/admin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: turn.id, time: turn.time, feedback }),
-      });
-      if (!response.ok || !(await response.json()).saved)
-        warn("Your rating is saved on this device only.");
-      setThreads((old) =>
-        old.map((t) =>
-          t.id !== turn.chat
-            ? t
-            : {
-                ...t,
-                turns: t.turns.map((m) =>
-                  m.id === turn.id ? { ...m, feedback } : m,
-                ),
-              },
-        ),
-      );
-    } catch {
-      warn("Feedback could not be saved. Please try again.");
-    }
+    warn("");
+    await update((old) =>
+      old.map((t) =>
+        t.id !== turn.chat
+          ? t
+          : {
+              ...t,
+              turns: t.turns.map((m) =>
+                m.id === turn.id ? { ...m, feedback } : m,
+              ),
+            },
+      ),
+    );
+    // Keep rapid changes in order so the last selection also wins on the server.
+    const queue = votes.current;
+    const post = async () => {
+      try {
+        const response = await fetch("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: turn.id, time: turn.time, feedback }),
+          keepalive: true,
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok || !(await response.json()).saved) throw Error();
+      } catch {
+        if (queue.get(turn.id) === saving)
+          warn(
+            "Rating kept locally. Select it again to retry syncing with team Insights.",
+          );
+      }
+    };
+    const saving: Promise<void> = (
+      queue.get(turn.id) ?? Promise.resolve()
+    ).then(post);
+    queue.set(turn.id, saving);
+    await saving;
+    if (queue.get(turn.id) === saving) queue.delete(turn.id);
   }
   if (dash)
     return (
@@ -429,7 +434,7 @@ export default function Home() {
                     if (
                       confirm("Remove this chat and profile from this browser?")
                     ) {
-                      setThreads((old) => old.filter((x) => x.id !== t.id));
+                      void update((old) => old.filter((x) => x.id !== t.id));
                       if (active === t.id) open("");
                     }
                   }}
@@ -449,7 +454,10 @@ export default function Home() {
           <ChartNoAxesCombined /> Insights <ChevronRight />
         </button>
         <div className="foot">
-          <ShieldCheck /> History saved on this device
+          <ShieldCheck />{" "}
+          {temporary
+            ? "History currently in memory only"
+            : "History saved on this device"}
         </div>
       </aside>
       <div className="workspace">
@@ -531,6 +539,7 @@ export default function Home() {
                   vote={(v) => rate(t, v)}
                   send={send}
                   currentProfile={latestProfile === t.id}
+                  latestSearch={latestSearch?.id === t.id}
                   disabled={!!pending || !!file}
                   key={t.id}
                 />

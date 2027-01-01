@@ -26,10 +26,11 @@ async function run() {
     [new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))],
     "sample.docx",
   );
-  const r = await ask("", file);
+  const r = await ask("Show me the best matching jobs with their links.", file);
   assert.equal(r.status, 200);
   const data: Reply = await r.json();
   assert.ok(data.profile?.skills.length && data.jobs?.length);
+  assert.equal(data.query, data.profile.role.slice(0, 65));
   assert.ok(
     data.jobs.every((j) => j.url.startsWith("https://alumnx.com/jobs/")),
   );
@@ -49,9 +50,18 @@ async function run() {
   const ref: Reply = await (await ask("Remote only", undefined, memory)).json();
   assert.equal(ref.category, "Job search");
   console.log("Follow-up search", ref.jobs?.length);
-  const out: Reply = await (await ask("What is the refund policy?")).json();
+  const out: Reply = await (
+    await ask("Am I eligible for the course refund?", undefined, memory)
+  ).json();
   assert.ok(out.gap && !out.sources.length);
   assert.equal(out.issue, "refund");
+  const stipend: Reply = await (
+    await ask("How much is the internship stipend?", undefined, memory)
+  ).json();
+  assert.equal(stipend.issue, "stipend");
+  assert.equal(stipend.query, undefined);
+  assert.equal(stipend.category, "Talent hunt");
+  console.log("PASS guide prompt, policy gaps and unrelated follow-ups");
   const wrong = await fetch(url + "/api/admin", {
     headers: { Authorization: "Bearer incorrect" },
   });

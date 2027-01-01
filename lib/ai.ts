@@ -9,6 +9,16 @@ export const profileSchema = z.object({
   role: z.string().max(100),
 });
 const mood = z.enum(["Happy", "Neutral", "Not happy"]);
+// Compare complete amounts. Normalize separators and units on both sides,
+// without treating ₹20 as proof of ₹20,060 or matching arbitrary page numbers.
+function prices(text: string) {
+  const tokens = text.matchAll(
+    /(?:₹|\bINR\b|\bRs\.?)\s*(\d[\d,]*(?:\.\d+)?)|(\b\d[\d,]*(?:\.\d+)?)\s*(?:rupees?|INR)\b/gi,
+  );
+  return new Set(
+    Array.from(tokens, (m) => Number((m[1] ?? m[2]).replaceAll(",", ""))),
+  );
+}
 export function redact(text: string) {
   return text.replace(
     /nvapi-[\w-]{12,}|[\w.+-]+@[\w.-]+|https?:\/\/\S+|(?:\+?\d[\d ()-]{8,}\d)/gi,
@@ -146,33 +156,42 @@ export async function answer(
     const ids = new Set(
       out.pages.filter((p) => pages.some((x) => x.page === p)),
     );
-    // A cited page must actually carry the numeric evidence for dates and fees.
-    for (const number of out.answer.match(/\b20\d{2}\b|₹[\d,]+/g) || []) {
-      const page = pages.find((p) => p.text.includes(number));
-      if (page && ![...ids].some((p) => source(p).text.includes(number)))
-        ids.add(page.page);
-    }
-    const sources = out.gap ? [] : [...ids].map(source);
     const personal =
+      !/\b(fees?|costs?|pricing|prices?|plans?|courses?|accelerator|mentorship|tuition|gst|alumnx)\b/i.test(
+        q,
+      ) &&
       /\b(my|me|i am|i'm|remember|previous|last|first|second|third|these|those|profile|role|jobs|missing)\b/i.test(
         q,
-      ) && Boolean(profile || history);
+      ) &&
+      Boolean(profile || history);
     const social =
       /^(hi|hello|hey|thanks|thank you|ok|great|bye|good morning)[!. ]*$/i.test(
         q,
       );
-    const unsupportedNumber = (
-      out.answer.match(/\b20\d{2}\b|₹[\d,]*\d/g) || []
-    ).some(
-      (v) =>
-        !sources.some((s) =>
-          s.text.replaceAll(",", "").includes(v.replaceAll(",", "")),
-        ),
-    );
+    // Check only the text actually supplied to the model. A personal year
+    // (such as graduation) may instead come from the résumé or conversation.
+    const amounts = prices(out.answer);
+    const years = out.answer.match(/\b20\d{2}\b/g) ?? [];
+    function support(matches: (text: string) => boolean) {
+      const candidates = pages.filter((p) => matches(p.text));
+      if (!candidates.length) return false;
+      if (!candidates.some((p) => ids.has(p.page))) ids.add(candidates[0].page);
+      return true;
+    }
+    const unsupportedNumber =
+      [...amounts].some(
+        (amount) => !support((text) => prices(text).has(amount)),
+      ) ||
+      years.some((year) => {
+        const hasYear = (text: string) =>
+          new RegExp("\\b" + year + "\\b").test(text);
+        if (personal && hasYear(history + " " + JSON.stringify(profile ?? {})))
+          return false;
+        return !support(hasYear);
+      });
+    const sources = out.gap ? [] : [...ids].map(source);
     const gap =
-      out.gap ||
-      (!sources.length && !personal && !social) ||
-      (!personal && unsupportedNumber);
+      out.gap || (!sources.length && !personal && !social) || unsupportedNumber;
     return {
       answer: gap
         ? "I couldn’t verify that in the Alumnx overview. For a confirmed answer, contact support@alumnx.com."

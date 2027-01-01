@@ -16,11 +16,11 @@ export function jobRequest(
       q,
     );
   const knowledge =
-    /\b(guarantee\w*|placement|board|course\w*|accelerator|program\w*|hunt|promise\w*|portal|cohort|curriculum|week|classes|fees?|founder|mentor\w*|alumni|what is|what does|what are the differences)\b/i.test(
+    /\b(guarantee\w*|placement|board|course\w*|accelerator|program(?:me)?s?|hunt|promise\w*|portal|cohort|curriculum|week|classes|fees?|stipends?|refund\w*|emis?|scholarships?|founder|mentor\w*|alumni|what is|what does|what are the differences|what (?:job|role)s? (?:did|does)|which (?:job|role)s? (?:did|does))\b/i.test(
       q,
     );
   const discuss =
-    /\b(compare|why|explain|second|first|third|difference|missing|gap|how (do|can)|prepare|improve|what skills|which skills|skills to)\b/i.test(
+    /\b(compare|why|explain|second|first(?!\s+\d)|third|difference|missing|gap|how (do|can)|prepare|improve|what skills|which skills|skills to)\b/i.test(
       q,
     );
   const replace =
@@ -29,22 +29,31 @@ export function jobRequest(
     );
   const context = !!previous && !file;
   const hasFilter = [location, mode, junior].some((r) => r.test(q));
-  const refine =
-    context &&
-    (hasFilter ||
-      replace ||
-      /\b(similar|instead|more like|search again)\b/i.test(q));
-  if (!file && (knowledge || discuss || (!asks && !refine))) return;
+  const repeat = /\b(?:similar|instead|more like|search again)\b/i.test(q);
   if (
     !file &&
-    !context &&
+    (knowledge ||
+      discuss ||
+      (!asks && !(context && (hasFilter || replace || repeat))))
+  )
+    return;
+  if (
+    !file &&
     /\b(internship|role)\b/i.test(q) &&
-    !/\b(find|show|search|looking|open|available|want|hiring|recommend)\b/i.test(
+    !/\b(find|show|search|looking|open|available|want|hiring|recommend|apply|vacancies)\b/i.test(
       q,
     )
   )
     return;
   const raw = q
+    .replace(
+      /\b(?:top|first)\s+\d+\b|\bon (?:the )?alumnx(?: jobs)?\b|\b(?:with )?(?:their |the )?(?:apply |application |job )?(?:links?|urls?)\b/gi,
+      " ",
+    )
+    .replace(
+      /\b(?:i am|i['’]m|(?:my )?skills and experience|search again|most relevant|use|cv)\b/gi,
+      " ",
+    )
     .replace(mode, " ")
     .replace(location, " ")
     .replace(junior, " ")
@@ -53,18 +62,29 @@ export function jobRequest(
       " ",
     )
     .replace(/résumé|[^a-z0-9+#. ]/gi, " ")
-    .replace(/\.+$/, "")
+    .replace(/\.+(?=\s|$)/g, " ")
     .trim()
     .replace(/\s+/g, " ");
-  const term =
-    replace ||
-    (file && !asks) ||
-    (/resume|résumé/i.test(q) && /my|attached|based on/i.test(q))
-      ? ""
-      : raw;
+  // A city or "hybrid" can be part of a knowledge question. Only inherit
+  // the search for a bare refinement or a deliberate new search.
+  if (
+    !file &&
+    !asks &&
+    !replace &&
+    raw &&
+    !/\b(find|show|search|instead|switch to|change to|looking for)\b/i.test(q)
+  )
+    return;
+  const byProfile =
+    !!profile &&
+    (file ||
+      /\b(?:resume|cv|profile|my skills|matching jobs|best matches)\b|résumé/i.test(
+        q,
+      ));
+  const term = replace || (file && !asks) ? "" : raw;
   const query = (
     term ||
-    (!file && previous) ||
+    (!file && !byProfile && previous) ||
     profile?.role ||
     "AI Engineer"
   ).slice(0, 65);
@@ -72,7 +92,7 @@ export function jobRequest(
   for (const field of [location, mode, junior]) {
     const value =
       q.match(field)?.[0] ||
-      (!replace && context && !term
+      (!replace && context && !term && !byProfile
         ? prior.find((f) => field.test(f))
         : undefined);
     if (value)

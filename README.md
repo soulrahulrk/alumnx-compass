@@ -51,6 +51,10 @@ Open http://localhost:3000. For production use `npm run build` followed by `npm 
 
 The browser selects exact passages from the stored overview pages. Excerpts use section boundaries where possible and word overlap otherwise. Always check the full page for context. Comparison runs locally. Profile corrections repeat the Alumnx searches without running extraction or inferring sentiment from a button click. Job score components are rounded individually. A candidate with unreported experience receives no experience bonus.
 
+Explicit skill lists from overlapping listings are merged before ranking. Matching uses full skill names and a small alias list. For example, React.js and React count once, while React Native stays separate. A fallback scans free text when no skill list is supplied. Generated rupee amounts are checked against complete amounts in the retrieved excerpts. A matching amount alone cannot establish that the answer associated it with the correct program.
+
+Reloading restores the selected conversation in each tab. Tabs sharing browser storage listen for updates, and writes use the Web Locks API where available. Quick filters apply to the latest search only. Feedback is saved locally before syncing. If the team sync fails, selecting the same rating again retries it.
+
 Each new response can include one predefined issue code. This distinguishes missing policies, empty results, incomplete searches, portal failures and offline replies. Explicit negative ratings are counted independently. Older gaps without codes appear under other unanswered questions. The grouped actions are review suggestions for the team.
 
 ```sh
@@ -64,7 +68,7 @@ node --env-file=.env.local --import tsx scripts/check-mcp.ts
 
 The evaluation uses live inference and can consume credits. The 30 cases check expected answer fragments and source pages or explicit gaps. They are regression examples used during development, not a held-out benchmark. They do not grade every claim. Provider availability and model variability affect results. The MCP check lists only allowed tool schemas.
 
-For optional Python tools install dependencies with `python -m pip install -r scripts/requirements.txt` and use a local Chrome installation. Run `python scripts/smoke.py https://alumnx-compass-two.vercel.app` for a real browser test that creates synthetic interactions, including one vote. Use `python scripts/diagram.py` to render the architecture and `python scripts/ingest.py` to rebuild the index from the original overview in Downloads.
+For optional Python tools install dependencies with `python -m pip install -r scripts/requirements.txt` and use a local Chrome installation. Run `python scripts/history_checks.py http://localhost:3217` against a local server to test reloads, tabs, stale controls and failed feedback requests with simulated replies. Run `python scripts/smoke.py https://alumnx-compass-two.vercel.app` for a live browser test that creates synthetic interactions and votes. Use `python scripts/diagram.py` to render the architecture and `python scripts/ingest.py` to rebuild the index from the original overview in Downloads.
 
 
 
