@@ -80,6 +80,8 @@ For optional Python tools install dependencies with `python -m pip install -r sc
 
 ### Additional acceptance checks
 
+With the sample PDF, ask “Compare the first two jobs. Which should I apply to first and why?” Reload, then ask “Which skills am I missing for the first job and how can I learn them in the Accelerator?” The answer uses the last displayed listings in their original order. It maps known skill names to the weekly projects on page 6 and flags skills without a confirmed week. Suggested practice tasks are guidance. The number of postings checked counts distinct portal URLs with a title before filtering and ranking.
+
 Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadable scans, the manual profile path, feedback, reopening a saved chat and the sample PDF. This creates synthetic activity. If AI extraction times out or returns unusable data, Compass tries a basic text match from recognizable titles, skills, education and experience. It labels that result for review and skips the search when evidence is insufficient. Profiles hold up to 35 distinct skills. The user can edit the list before refreshing the results. A scanned or protected file needs a text-based copy or manual entry.
 
 The conversation summary uses the most recently rated response in each chat within the selected time range. Where there is no rating it shows the most recent available AI estimate. Stage calls count recorded stage executions. Only this browser's own Insights view can reopen saved conversations. Team Insights uses anonymous chat identifiers and cannot display chat content.

@@ -2,11 +2,15 @@ import { z } from "zod";
 import { after } from "next/server";
 import { answer, profileSchema, redact, sentiment } from "../../../lib/ai";
 import { analyze, readResume } from "../../../lib/resume";
-import { search } from "../../../lib/jobs";
+import { matchAdvice, search } from "../../../lib/jobs";
 import { blocked, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
 import { jobRequest, needsProfile } from "../../../lib/intent";
-import { listingAnswer, listingSnapshot } from "../../../lib/listings";
+import {
+  learningAnswer,
+  listingAnswer,
+  listingSnapshot,
+} from "../../../lib/listings";
 import { price } from "../../../lib/usage";
 import { issueFor, topicFor } from "../../../lib/review";
 import { validateEdits } from "../../../lib/profile";
@@ -105,10 +109,10 @@ export async function POST(req: Request) {
           file instanceof File,
           parsed.data.filters,
         );
-  const explanation =
-    !file && !revised && previous
-      ? listingAnswer(q, parsed.data.listings)
-      : undefined;
+  const snapshot =
+    !file && !revised && previous ? parsed.data.listings : undefined;
+  const lesson = learningAnswer(q, snapshot);
+  const explanation = lesson?.answer ?? listingAnswer(q, snapshot);
   if (unrelatedFile) {
     category = "Upload help";
     result = {
@@ -130,9 +134,11 @@ export async function POST(req: Request) {
     });
     result = {
       answer: explanation,
-      mode: "Latest job results",
-      sources: [],
-      gap: false,
+      mode: lesson?.sources.length
+        ? "Job skills and curriculum"
+        : "Latest job results",
+      sources: lesson?.sources ?? [],
+      gap: lesson?.gap ?? false,
       mood: await sentiment(
         history.slice(-1500) + "\nUser: " + redact(q),
         stages,
@@ -177,7 +183,13 @@ export async function POST(req: Request) {
       const limit = q.match(/\b(?:top|first)\s+([1-6])\b/i)?.[1];
       jobs = limit ? response.jobs.slice(0, Number(limit)) : response.jobs;
       message = jobs.length
-        ? "I found " +
+        ? (profile
+            ? "I checked " +
+              response.screened +
+              " distinct " +
+              (response.screened === 1 ? "listing" : "listings") +
+              " on Alumnx Jobs. Showing "
+            : "I found ") +
           jobs.length +
           " " +
           (profile
@@ -187,11 +199,11 @@ export async function POST(req: Request) {
             : jobs.length === 1
               ? "opening"
               : "openings") +
-          " on Alumnx Jobs" +
+          (profile ? "" : " on Alumnx Jobs") +
           (filter ? " for " + filter : "") +
           ". " +
           (profile
-            ? "Scores reflect listed skill and role overlap, with a penalty for senior roles for freshers."
+            ? "\n\n" + matchAdvice(jobs)
             : "Upload a résumé to rank these against your skills.")
         : "No matching listings in the returned results for " +
           [query, filter].filter(Boolean).join(" · ") +

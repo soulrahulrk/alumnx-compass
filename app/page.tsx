@@ -159,6 +159,9 @@ function Message({
               ...(t.profile && t.jobs?.length
                 ? ["Which skills am I missing?"]
                 : []),
+              ...(t.profile && t.jobs?.[0]?.missing.length
+                ? ["How do I learn the missing skills for job 1?"]
+                : []),
             ].map((p) => (
               <button key={p} disabled={disabled} onClick={() => send(p)}>
                 {p}

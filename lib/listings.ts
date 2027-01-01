@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { practice } from "./curriculum";
+import { curriculumWeek } from "./gaps";
+import { source } from "./knowledge";
 
 // A bounded snapshot of the latest result set preserves the user's order even
 // after a reload or a portal update. No links or raw document data are needed.
@@ -43,6 +46,99 @@ function positions(q: string) {
       ),
     ),
   ];
+}
+
+// Cross-reference the visible job order with the curriculum. The listing
+// supplies skill names, and only the overview supplies weeks and projects.
+export function learningAnswer(q: string, jobs: Listing[] | undefined) {
+  if (
+    !jobs ||
+    !/\b(?:accelerator|curriculum|course|syllabus|weeks?|program|learn|study)\b/i.test(
+      q,
+    ) ||
+    !/\b(?:missing|lack(?:ing)?|gaps?|need to learn|absent)\b/i.test(q) ||
+    !/\b(?:skills?|technologies|jobs?|listings?|roles?|matches|profile)\b/i.test(
+      q,
+    ) ||
+    /\b(?:fees?|cost|placements?|refund|talent hunt|salary)\b/i.test(q)
+  )
+    return;
+  const plain = (answer: string) => ({ answer, sources: [], gap: false });
+  if (!jobs.length)
+    return plain(
+      "The latest search returned no listings. Try clearing the filters.",
+    );
+  const pos = positions(q.replace(/\bweek\s+\d+/gi, ""));
+  if (pos.some((i) => i < 1 || i > jobs.length))
+    return plain(
+      "The latest search has only " +
+        jobs.length +
+        (jobs.length === 1 ? " listing." : " listings.") +
+        " Choose a job number shown there.",
+    );
+  const selected = pos.length ? pos.map((i) => jobs[i - 1]) : jobs;
+  if (selected.some((j) => j.score === null))
+    return plain(
+      "Upload your résumé or enter your profile so I can compare it with the listed skills.",
+    );
+  const names = new Map<string, string>();
+  for (const j of selected)
+    for (const skill of j.missing) names.set(skill.toLowerCase(), skill);
+  if (!names.size)
+    return plain(
+      selected.some((j) => j.match.length)
+        ? "I found no missing skills among the listed requirements. Check the full posting for additional requirements."
+        : "The listings have too little skill information to identify gaps.",
+    );
+  const groups = new Map<number, string[]>();
+  const unknown: string[] = [];
+  for (const skill of names.values()) {
+    const week = curriculumWeek(skill);
+    if (!week) {
+      unknown.push(skill);
+      continue;
+    }
+    const skills = groups.get(week) ?? [];
+    skills.push(skill);
+    groups.set(week, skills);
+  }
+  const target = pos.length
+    ? pos
+        .map((n) =>
+          ["Job " + n, jobs[n - 1].title, jobs[n - 1].company]
+            .filter(Boolean)
+            .join(" · "),
+        )
+        .join("\n")
+    : "Latest job results";
+  const lines = [
+    target,
+    "These skills appear in the listings but are missing from your profile.",
+  ];
+  for (const [week, skills] of [...groups].sort(([a], [b]) => a - b)) {
+    lines.push(
+      "Week " +
+        week +
+        " · " +
+        skills.join(", ") +
+        "\nTry using " +
+        (skills.length === 1 ? "it" : "them") +
+        " in the weekly project, " +
+        practice(week) +
+        ", and document one test case.",
+    );
+  }
+  if (unknown.length)
+    lines.push(
+      "The week-by-week syllabus doesn’t specify a week for " +
+        unknown.join(", ") +
+        ". Confirm coverage with support@alumnx.com.",
+    );
+  return {
+    answer: lines.join("\n\n"),
+    sources: [source(6)],
+    gap: !groups.size,
+  };
 }
 
 function summary(job: Listing, n: number) {
@@ -90,14 +186,25 @@ export function listingAnswer(q: string, jobs: Listing[] | undefined) {
       q,
     );
   const compare =
-    /\b(?:compare|comparison|difference|versus|vs|above|better|higher|between)\b/i.test(
+    /\b(?:compare|comparison|difference|versus|vs|above|better|higher|between|apply (?:to |for )?first|prioriti[sz]e)\b/i.test(
       q,
     );
   const reference =
     /\b(?:jobs?|roles?|listings?|results?|matches|ones?|positions?|openings?|recommendations?|rank\w*|scores?)\b/i.test(
       q,
     );
-  const pos = positions(q);
+  // "Which should I apply to first?" describes priority, not a reference
+  // to listing number one when the user just named another pair.
+  const priority = /\b(?:apply (?:to |for )?first|prioriti[sz]e)\b/i;
+  const pos = positions(
+    q.replace(/\bapply (?:to |for )?first\b(?!\s+(?:job|role|listing))/gi, ""),
+  );
+  if (
+    !pos.length &&
+    priority.test(q) &&
+    /\b(which|what|these|those)\b/i.test(q)
+  )
+    pos.push(1, 2);
   const details =
     /\b(?:experience|requirements?|where|location|located|company|skills?|explain|why|details?|remote|hybrid|scores?|about|recommended)\b/i.test(
       q,
@@ -179,6 +286,37 @@ export function listingAnswer(q: string, jobs: Listing[] | undefined) {
               delta +
               (delta === 1 ? " point." : " points."),
       );
+      if (
+        delta > 0 &&
+        /\b(?:apply|prioriti[sz]e|choose|prefer|recommend|better)\b/i.test(q)
+      ) {
+        const [winner, runner] = a > b ? pos : [pos[1], pos[0]];
+        const best = jobs[winner - 1];
+        const other = jobs[runner - 1];
+        const overlap = (job: Listing) =>
+          job.match.length + " of " + (job.match.length + job.missing.length);
+        const evidence =
+          best.match.length && other.match.length + other.missing.length
+            ? " Your profile matches " +
+              overlap(best) +
+              " listed skills there and " +
+              overlap(other) +
+              " for job " +
+              runner +
+              "."
+            : "";
+        if (best.match.length && (best.points?.experience ?? 0) >= 0)
+          parts.unshift(
+            "I’d apply to job " +
+              winner +
+              " first based on the listed requirements." +
+              evidence,
+          );
+        else
+          parts.unshift(
+            "Check the experience and skill requirements before prioritizing either listing.",
+          );
+      }
     } else
       parts.push(
         "These are keyword results. Upload a résumé for personalized fit scores.",

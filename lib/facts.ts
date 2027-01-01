@@ -1,14 +1,16 @@
 import { source } from "./knowledge";
+import { weekDescription } from "./curriculum";
+import { curriculumWeek } from "./gaps";
 // High-stakes claims and ordered curriculum rows are deterministic.
 function scheduleTopic(text: string) {
-  if (/\b(talent hunt|competition|internship|hackathon|hunt)\b/i.test(text))
-    return "hunt";
+  if (/\b(talent hunt|competition|hackathon|hunt)\b/i.test(text)) return "hunt";
   if (
     /\b(accelerator|cohort|demo day|weekday|batch|ta hours|course)\b/i.test(
       text,
     )
   )
     return "accelerator";
+  if (/\binternship\b/i.test(text)) return "hunt";
   if (
     /\b(mentorship|jobs?|roles?|projects?|company|founder|founded|ceo|alumni)\b/i.test(
       text,
@@ -17,20 +19,19 @@ function scheduleTopic(text: string) {
     return "other";
 }
 
-function weekDescription(n: number) {
-  const section = source(6).text.split(/\nWeek\n[1-6]\n/)[n];
-  const [weekday, saturday] = section.split("Sat:");
-  const [head, ...items] = weekday.split("•");
-  const clean = (line: string) => line.trim().replace(/\s+/g, " ");
+const planComparison =
+  "AI FDE Accelerator · 6 weeks\n\n**Standard · ₹20,060 including GST**\nLive classes, TA support, weekly projects, assessments and daily interview prep.\n\n**With Placement Support · ₹25,000 including GST**\nFor ₹4,940 more, you get everything in Standard plus placement training, mock interviews and Vijender’s placement support for deserving candidates.\n\nBoth plans offer a personal referral from Vijender to the top 10 graduates. Neither guarantees a job.";
+
+function acceleratorEntry(q: string) {
+  const short =
+    /\b(?:(?:[1-9]|10|11|one|two|three|four|five|six|seven|eight|nine|ten|eleven)[ -]months?|less than (?:a|one|1) year)\b/i.test(
+      q,
+    );
   return (
-    "Week " +
-    n +
-    " · " +
-    clean(head) +
-    "\n\n" +
-    items.map((t) => "• " + clean(t)).join("\n") +
-    "\n\nSaturday · " +
-    clean(saturday.split("The weekly projects")[0])
+    "The Accelerator is designed for engineers with 1 to 8 years of experience who are comfortable programming. No prior AI experience is required. " +
+    (short && /intern/i.test(q)
+      ? "An internship of less than a year alone falls short of that range. The overview doesn’t say how internships count. Check with support@alumnx.com before enrolling."
+      : "The overview doesn’t confirm exceptions for freshers. Check with support@alumnx.com if you fall outside that range.")
   );
 }
 
@@ -53,8 +54,14 @@ export function verified(q: string, history = "") {
     return {
       page: 0,
       answer:
-        "The Alumnx overview doesn’t specify that policy or amount. Contact support@alumnx.com for confirmation.",
+        /refund/i.test(q) && /\bemis?\b|instal+ments?/i.test(q)
+          ? "The overview doesn’t say whether EMI payments are available or whether you can get a refund after withdrawing. Contact support@alumnx.com to confirm both policies before paying."
+          : "The Alumnx overview doesn’t specify that policy or amount. Contact support@alumnx.com for confirmation.",
     };
+  const eligibility =
+    /eligib|who can (?:join|participate|apply)|can i (?:join|participate|apply|enrol)|graduates? of|qualify/i.test(
+      q,
+    );
   if (hunt) {
     if (
       /internship|interns?\b/i.test(q) &&
@@ -75,10 +82,23 @@ export function verified(q: string, history = "") {
           "During the FDE Talent Hunt, Vijender hosts live sessions every day from 8:30 to 9 PM IST. The meeting link is shared in the WhatsApp group.",
       };
     const details: string[] = [];
-    if (/eligib|who can (?:join|participate)|graduates? of/i.test(q))
-      details.push(
-        "The FDE Talent Hunt is an individual challenge open to graduates of 2026 or earlier.",
+    if (eligibility) {
+      const year = q.match(
+        /\b(20\d{2}) graduate\b|\bgraduat(?:e|ed|ing)(?: in)? (20\d{2})\b/i,
       );
+      const y = Number(year?.[1] ?? year?.[2]);
+      details.push(
+        "The FDE Talent Hunt is an individual challenge open to graduates of 2026 or earlier." +
+          (year
+            ? " A " +
+              y +
+              " graduate " +
+              (y <= 2026 ? "meets" : "doesn’t meet") +
+              " the graduation cutoff."
+            : ""),
+      );
+      if (/\baccelerator\b/i.test(q)) details.push(acceleratorEntry(q));
+    }
     if (
       /deadline|submit|submission|architecture|deliverables?|due date/i.test(q)
     )
@@ -93,20 +113,42 @@ export function verified(q: string, history = "") {
       details.push(
         "The top 2 receive a paid two-month FDE internship at Alumnx AI Labs and are announced on 7 January. Ranks 3–5 receive a personal referral from Vijender for FDE and AI Engineer roles. The top 10 get interview calls. Every participant gets a certificate.",
       );
-    if (details.length) return { page: 16, answer: details.join("\n\n") };
+    if (details.length)
+      return {
+        page: 16,
+        related: eligibility && /\baccelerator\b/i.test(q) ? [5] : [],
+        answer: details.join("\n\n"),
+      };
   }
+  const asksPrice =
+    /\b(?:compare|difference|extra|more|fees?|costs?|how much|price|pricing)\b/i.test(
+      q,
+    );
+  if (
+    asksPrice &&
+    /\b(?:accelerator|plans?|standard|placement support)\b/i.test(q) &&
+    /guarantee\w*|assured|mock interviews?/i.test(q) &&
+    !/mentor|talent hunt/i.test(q)
+  )
+    return { page: 7, related: [5], answer: planComparison };
   if (
     /\bmock interviews?\b/i.test(q) &&
-    /\bboth\b|standard|placement support|plans?|accelerator/i.test(q) &&
+    /\bboth\b|standard|cheaper|less expensive|placement support|plans?|accelerator/i.test(
+      q,
+    ) &&
     !/fees?|cost|how much/i.test(q)
   )
     return {
       page: 7,
       answer:
-        (/\bboth\b|standard/i.test(q) && /^(?:do|does|are|can|is|will)/i.test(q)
+        (/\bboth\b|standard|cheaper|less expensive/i.test(q) &&
+        /^(?:do|does|are|can|is|will)/i.test(q)
           ? "No. "
           : "") +
-        "Only the Accelerator with Placement Support includes mock interviews and placement training. Both plans include daily assessment and interview preparation.",
+        "Only the Accelerator with Placement Support includes mock interviews and placement training. The lower-priced Standard plan includes daily assessment and interview preparation." +
+        (/referr/i.test(q)
+          ? " Both plans offer a personal referral from Vijender to the top 10 graduates."
+          : ""),
     };
   if (
     /^(?:what is an? |what.s an? )?fde and how (?:do|can) i become one/i.test(q)
@@ -212,7 +254,7 @@ export function verified(q: string, history = "") {
     /start|end date|timing|schedule|when|demo day|ta hours|how long|duration/i.test(
       q,
     ) &&
-    !/fee|refund|emi\b|pric|placement|mentor|rag\b|mcp|eligib|weeks?\s*\d|registration|application|alumnx founded/i.test(
+    !/fee|refund|emi\b|pric|placement|mentor|rag\b|mcp|langchain|langgraph|crewAI|llms?\b|eligib|weeks?\s*\d|registration|application|alumnx founded/i.test(
       q,
     )
   ) {
@@ -225,15 +267,15 @@ export function verified(q: string, history = "") {
   if (
     !hunt &&
     /accelerator|program|course/i.test(q) &&
-    /eligib|prerequisite|prior ai|experience required|can .*fresher|fresher.*join/i.test(
-      q,
-    ) &&
+    (eligibility ||
+      /prerequisite|prior ai|experience required|can .*fresher|fresher.*join/i.test(
+        q,
+      )) &&
     !/mentor|senior/i.test(q)
   ) {
     return {
       page: 5,
-      answer:
-        "The Accelerator is designed for engineers with 1 to 8 years of experience who are comfortable programming. No prior AI experience is required. The overview doesn’t confirm exceptions for freshers. Check with support@alumnx.com if you fall outside that range.",
+      answer: acceleratorEntry(q),
     };
   }
   if (
@@ -293,7 +335,10 @@ export function verified(q: string, history = "") {
       page: 7,
       related: [5],
       answer:
-        "AI FDE Accelerator · 6 weeks\n\n**Standard · ₹20,060 including GST**\nLive classes, TA support, weekly projects, assessments and daily interview prep.\n\n**With Placement Support · ₹25,000 including GST**\nFor ₹4,940 more, you get everything in Standard plus placement training, mock interviews and Vijender’s placement support for deserving candidates.\n\nBoth plans offer a personal referral from Vijender to the top 10 graduates. Neither guarantees a job.\n\n**Personalised AI Mentorship · ₹1,25,000**\nA separate one-on-one program for senior professionals, limited to 5 leaders per cohort.",
+        planComparison +
+        (/\b(?:programs|courses|offerings)\b/i.test(q)
+          ? "\n\n**Personalised AI Mentorship · ₹1,25,000**\nA separate one-on-one program for senior professionals, limited to 5 leaders per cohort."
+          : ""),
     };
   if (/how much|cost|price|fee|admission|eligib/i.test(q)) return;
   const pair = q.match(
@@ -307,13 +352,20 @@ export function verified(q: string, history = "") {
         .join("\n\n"),
     };
   const week = q.match(/\bweek\s*([1-6])\b/i)?.[1];
-  const topic = /graph rag|hybrid rag|rag eval|agentic rag/i.test(q)
-    ? 5
-    : /\bmcp\b/i.test(q)
-      ? 6
-      : /\brag\b/i.test(q)
-        ? 4
-        : 0;
+  const topic =
+    /graph rag|hybrid rag|rag eval|agentic rag|advanced rag|rag observability|security in rag/i.test(
+      q,
+    )
+      ? 5
+      : /\bmcp\b/i.test(q)
+        ? 6
+        : /\brag\b|retrieval[ -]augmented generation/i.test(q)
+          ? 4
+          : (curriculumWeek(
+              q.match(
+                /\b(?:langgraph|langchain|crewai|google adk|agno|llms?|generative ai|vector databases)\b/i,
+              )?.[0] ?? "",
+            ) ?? 0);
   const n =
     Number(week) ||
     (/week|teach|cover|curriculum|learn|when|syllabus/i.test(q) &&
@@ -321,5 +373,19 @@ export function verified(q: string, history = "") {
       ? topic
       : 0);
   if (!n || /talent hunt|compare|difference|vs\b|between/i.test(q)) return;
+  if (
+    !week &&
+    n === 4 &&
+    /\brag\b|retrieval[ -]augmented generation/i.test(q) &&
+    !/embed|chunk|vector|multimodal|multi modal|persistent memory/i.test(q)
+  )
+    return {
+      page: 6,
+      answer:
+        "RAG starts in Week 4 with retrieval, embeddings and chunking. Week 5 adds evaluation, security and advanced methods including Graph RAG and Hybrid RAG.\n\n" +
+        weekDescription(4, true) +
+        "\n\n" +
+        weekDescription(5, true),
+    };
   return { page: 6, answer: weekDescription(n) };
 }

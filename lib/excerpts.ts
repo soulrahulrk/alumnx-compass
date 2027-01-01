@@ -21,6 +21,18 @@ export function passage(text: string, question: string, answer: string) {
   }
   const sections: [boolean, RegExp][] = [
     [
+      /guarantee|assured/i.test(question) && /₹4,940/.test(answer),
+      /The two plans\n[\s\S]*?(?=\n3\.2)/,
+    ],
+    [
+      /1 to 8 years/.test(answer),
+      /3\.1  AI FDE Accelerator\n[\s\S]*?(?=\n18 Jan to)/,
+    ],
+    [
+      /graduates of 2026 or earlier/i.test(answer),
+      /Eligibility: Open to graduates of 2026 or earlier\./,
+    ],
+    [
       /mock interviews?/i.test(question),
       /The two plans\n[\s\S]*?(?=\nAn honest note)/,
     ],

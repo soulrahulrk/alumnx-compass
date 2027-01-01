@@ -133,12 +133,12 @@ function listedSkills(row: Record<string, unknown>) {
     typeof s === "string" ? s.split(/[,;|\n]/) : [],
   );
 }
-export function rank(
+export function rankWithCounts(
   rows: Record<string, unknown>[],
   profile?: Profile,
   filter: string | string[] = "",
   keyword = "",
-): Job[] {
+) {
   const filters = Array.isArray(filter) ? filter : filter ? [filter] : [];
   const candidateSkills = new Set(
     profile?.skills.map(skillKey).filter(Boolean),
@@ -148,6 +148,7 @@ export function rank(
     Record<string, unknown> & { skills: string[] }
   >();
   const result: Job[] = [];
+  let screened = 0;
   for (const r of rows) {
     const url = String(
       r.job_link ||
@@ -181,6 +182,7 @@ export function rank(
       r.title || r.job_title || r.jobTitle || r.position || "",
     ).trim();
     if (!title) continue;
+    screened++;
     const location = String(r.location || r.job_location || "");
     const company = String(r.company_name || r.company || r.companyName || "");
     const body = [
@@ -310,7 +312,7 @@ export function rank(
   const terms = keyword.toLowerCase().split(/\s+/).filter(Boolean);
   const relevance = (title: string) =>
     terms.filter((word) => has(title, word)).length;
-  return result
+  const jobs = result
     .filter((j) => j.score === null || j.score > 0)
     .sort(
       (a, b) =>
@@ -318,6 +320,52 @@ export function rank(
         relevance(b.title) - relevance(a.title),
     )
     .slice(0, 6);
+  return { jobs, screened };
+}
+export function rank(...args: Parameters<typeof rankWithCounts>): Job[] {
+  return rankWithCounts(...args).jobs;
+}
+
+export function matchAdvice(jobs: Job[]) {
+  const [first, second] = jobs;
+  if (!first || first.score === null) return "";
+  if (first.points && first.points.experience < 0)
+    return "Check the experience requirement first. Even the highest-ranked listing may require more experience than your profile shows.";
+  if (!first.match.length)
+    return "The first listing has no confirmed skill overlap. Check the full requirements before applying.";
+  const name = [first.title, first.company].filter(Boolean).join(" · ");
+  const count = first.match.length + first.missing.length;
+  const paidNote = /\bunpaid\b/i.test(first.title)
+    ? " This listing is unpaid."
+    : "";
+  const tip = new Intl.ListFormat("en", { type: "conjunction" }).format(
+    first.match
+      .slice(0, 3)
+      .map((s) =>
+        /^rag$/i.test(s)
+          ? "RAG"
+          : /^llms?$/i.test(s)
+            ? s.length === 4
+              ? "LLMs"
+              : "LLM"
+            : s,
+      ),
+  );
+  return (
+    "**" +
+    (second?.score === first.score ? "Tied for first" : "Top match") +
+    " · " +
+    name +
+    "**\nYour profile matches " +
+    first.match.length +
+    " of " +
+    count +
+    " listed skills." +
+    paidNote +
+    " Highlight work you’ve done with " +
+    tip +
+    ". Describe what you tested on the project and what you learned."
+  );
 }
 // Some exact technical titles return nothing even when their technology
 // appears in descriptions. Keep the requested title for scoring and filters.
@@ -385,7 +433,7 @@ export async function search(
     if (!completed.length) throw Error("search failed");
     const expected = profile && !explicitRole ? 2 : 1;
     return {
-      jobs: rank(
+      ...rankWithCounts(
         completed.flatMap((r) => r.rows),
         profile,
         filter,
