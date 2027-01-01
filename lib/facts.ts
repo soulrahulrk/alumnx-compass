@@ -29,6 +29,21 @@ export function verified(q: string) {
         "The Alumnx overview doesn’t specify that. Contact support@alumnx.com for confirmation.",
     };
   if (
+    /referrals?|compare|difference|pricing|cost|fees?|price|how much|list.*programs|what.*(?:plans|programs|courses).*offer/i.test(
+      q,
+    ) &&
+    /standard|accelerator|placement|plans?|courses|programs/i.test(q) &&
+    !/talent hunt|internship|eligib|who|when|time|schedule|duration|curriculum|syllabus|career|recommend|best for|suit|senior|mentor|project|week|which.*for me/i.test(
+      q,
+    )
+  )
+    return {
+      page: 7,
+      related: [5],
+      answer:
+        "AI FDE Accelerator · 6 weeks\n\n**Standard · ₹20,060 including GST**\nLive classes, TA support, weekly projects, assessments and daily interview prep.\n\n**With Placement Support · ₹25,000 including GST**\nEverything in Standard plus placement training, mock interviews and Vijender’s placement support for deserving candidates.\n\nBoth plans offer a personal referral from Vijender to the top 10 graduates. Neither guarantees a job.\n\n**Personalised AI Mentorship · ₹1,25,000**\nA separate one-on-one program for senior professionals, limited to 5 leaders per cohort.",
+    };
+  if (
     /talent hunt/i.test(q) &&
     /winner|prize|rank|top \d|top two/i.test(q) &&
     !/when|date|announce/i.test(q)

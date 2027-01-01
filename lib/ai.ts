@@ -82,7 +82,9 @@ export async function answer(
     });
     return {
       answer: fact.answer,
-      sources: fact.page ? [source(fact.page)] : [],
+      sources: fact.page
+        ? [fact.page, ...(fact.related ?? [])].map(source)
+        : [],
       gap: !fact.page,
       mode: "Verified lookup",
       mood: await sentiment(history.slice(-1500) + "\nUser: " + q, stages),
@@ -99,13 +101,16 @@ export async function answer(
     const out = await ai(
       stages,
       "Answer + sentiment",
-      `You are Compass for Alumnx AI Labs. Answer the latest question using ONLY the supplied overview pages for Alumnx and career facts. Use prior turns and profile only for personal context and resolving follow-ups. Use the previously returned jobs and their matched and missing skills for comparisons. Do not infer qualifications beyond the profile. Both plans have top 10 referrals per page 7 when relevant. Give short, specific answers of at most 130 words in the user's language with plain text and line breaks, no markdown or inline references. Distinguish program from talent hunt. Never promise placement. If unsupported, say the overview does not specify it and give support@alumnx.com, set gap true and pages []. Allow polite social conversation and recalling user details without citations. Return {"answer":"...","pages":[page numbers used],"gap":false,"mood":"Neutral"}. mood is the user's sentiment from conversation, one of Happy, Neutral, Not happy.`,
+      `You are Compass for Alumnx AI Labs. Answer the latest question using ONLY the supplied overview pages for Alumnx and career facts. Use prior turns and profile only for personal context and resolving follow-ups. Use the previously returned jobs and their matched and missing skills for comparisons. Do not infer qualifications beyond the profile. Give short, specific answers of at most 130 words in the user's language with plain text and line breaks, no markdown or inline references. Distinguish program from talent hunt. Never promise placement. If unsupported, say the overview does not specify it and give support@alumnx.com, set gap true and pages []. Allow polite social conversation and recalling user details without citations. Return {"answer":"...","pages":[page numbers used],"gap":false,"mood":"Neutral"}. mood is the user's sentiment from conversation, one of Happy, Neutral, Not happy.`,
       { history, profile, question: q, pages },
       z.object({
         answer: z.string().min(1),
-        pages: z.array(z.number().int()),
-        gap: z.boolean(),
-        mood,
+        pages: z
+          .array(z.coerce.number().int())
+          .nullish()
+          .transform((p) => p ?? []),
+        gap: z.boolean().default(false),
+        mood: mood.nullish().catch(null),
       }),
     );
     const ids = new Set(
@@ -127,7 +132,9 @@ export async function answer(
     return {
       answer: out.answer,
       sources,
-      mood: out.mood,
+      mood:
+        out.mood ??
+        (await sentiment(history.slice(-1500) + "\nUser: " + q, stages)),
       gap: out.gap,
       mode: "Nemotron",
     };

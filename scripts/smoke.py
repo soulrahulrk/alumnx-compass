@@ -21,6 +21,7 @@ with sync_playwright() as p:
   t.locator(".copy").wait_for(timeout=50000)
   print(t.locator(".copy").inner_text(),flush=True)
   assert "20,060" in t.locator(".copy").inner_text()
+  assert "Both plans offer a personal referral" in t.locator(".copy").inner_text()
   t.get_by_role("button",name="Happy",exact=True).click()
   t.locator('[aria-pressed=true]').wait_for(timeout=15000)
   t.reload(wait_until="networkidle")
@@ -46,3 +47,4 @@ with sync_playwright() as p:
   print(t.locator('body').inner_text()[-650:])
   raise
  finally:b.close()
+
