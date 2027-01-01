@@ -7,12 +7,15 @@ import { blocked, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
 import { jobRequest } from "../../../lib/intent";
 import { price } from "../../../lib/usage";
+import { issueFor } from "../../../lib/review";
+import { validateEdits } from "../../../lib/profile";
 export const maxDuration = 60;
 const input = z.object({
   chat: z.uuid(),
   q: z.string().trim().max(1200),
   history: z.string().max(7000),
   profile: profileSchema.optional(),
+  revised: z.boolean().optional(),
   filters: z.array(z.string().max(32)).max(3).default([]),
   previous: z.string().max(100).optional(),
 });
@@ -33,8 +36,16 @@ export async function POST(req: Request) {
   );
   if (!parsed.success)
     return error("Please shorten your message or start a new conversation.");
-  const { chat, q, previous } = parsed.data;
+  const { chat, q, previous, revised } = parsed.data;
   let { profile, history } = parsed.data;
+  let searchIssue: "portal" | "partial" | undefined;
+  if (revised) {
+    if (!profile || data?.has("file"))
+      return error("Update one profile at a time.");
+    const edited = validateEdits(profile);
+    if ("error" in edited) return error(edited.error);
+    profile = edited.profile;
+  }
   if (profile)
     profile = {
       role: redact(profile.role),
@@ -92,13 +103,16 @@ export async function POST(req: Request) {
       );
     }
   }
-  const intent = jobRequest(
-    redact(q),
-    previous ? redact(previous) : undefined,
-    profile,
-    file instanceof File,
-    parsed.data.filters,
-  );
+  const intent =
+    revised && profile
+      ? { query: profile.role, filters: [], explicitRole: false }
+      : jobRequest(
+          redact(q),
+          previous ? redact(previous) : undefined,
+          profile,
+          file instanceof File,
+          parsed.data.filters,
+        );
   if (
     !file &&
     !profile &&
@@ -115,20 +129,24 @@ export async function POST(req: Request) {
       gap: false,
     };
   } else if (intent) {
-    category = file ? "Résumé" : "Job search";
+    category = file || revised ? "Résumé" : "Job search";
     const { query, filters, explicitRole } = intent;
     const filter = filters.join(" · ");
     let jobs: Job[] = [];
     let message = "";
     const begin = Date.now();
-    const inferred = sentiment(
-      history.slice(-1600) +
-        "\nUser: " +
-        (redact(q) || "Uploaded a résumé for review."),
-      stages,
-    );
+    // Editing a form has no user utterance to classify.
+    const inferred = revised
+      ? null
+      : sentiment(
+          history.slice(-1600) +
+            "\nUser: " +
+            (redact(q) || "Uploaded a résumé for review."),
+          stages,
+        );
     try {
-      jobs = await search(query, profile, filters, explicitRole);
+      const response = await search(query, profile, filters, explicitRole);
+      jobs = response.jobs;
       message = jobs.length
         ? "I found " +
           jobs.length +
@@ -147,11 +165,15 @@ export async function POST(req: Request) {
             ? "Scores reflect listed skill and role overlap, with a penalty for senior roles for freshers."
             : "Upload a résumé to rank these against your skills.")
         : "No matching listings in the returned results for " +
-          query +
-          " " +
-          filter +
+          [query, filter].filter(Boolean).join(" · ") +
           ". Try another role or a broader location.";
+      if (response.partial) {
+        searchIssue = "partial";
+        message +=
+          " Only one search method responded. Retry for a fuller search.";
+      }
     } catch {
+      searchIssue = "portal";
       message =
         "Alumnx Jobs is temporarily unavailable. Please try your search again.";
     }
@@ -184,6 +206,7 @@ export async function POST(req: Request) {
     cost,
     ms: Date.now() - time,
     gap: result.gap,
+    issue: issueFor(q, result, searchIssue),
     count: result.jobs?.length || 0,
     mood: result.mood,
     mode: result.mode,

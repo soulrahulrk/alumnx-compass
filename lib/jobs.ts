@@ -116,7 +116,8 @@ export function rank(
       r.mode || body.match(/Mode:\s*([^|\n]+)/i)?.[1] || "",
     ).trim();
     const juniorRole =
-      /\bfreshers?\b|trainee|intern(ship)?\b|experience:\s*0/i.test(body);
+      /\bfreshers?\b|trainee|intern(ship)?\b|entry[- ]level/i.test(body) ||
+      /^0\b/.test(experience);
     if (
       !filters.every((f) => {
         if (f === "fresher") return juniorRole;
@@ -161,10 +162,13 @@ export function rank(
         ])
       : [];
     const missing = profile ? required.filter((s) => !matched(s)) : [];
-    const role =
-      profile?.role.split(/\s+/).filter((w) => has(title, w)).length || 0;
+    const role = [...new Set(profile?.role.toLowerCase().split(/\s+/))].filter(
+      (w) => w && has(title, w),
+    ).length;
     const years = Number(
-      body.match(/(\d+)(?:\s*-\s*\d+)?\+?\s*(?:years|yrs)/i)?.[1] || 0,
+      (experience || body).match(
+        /\b(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d+)?\+?\s*(?:years?|yrs?)\b/i,
+      )?.[1] ?? NaN,
     );
     const senior =
       years >= 3 ||
@@ -172,7 +176,9 @@ export function rank(
         title,
       );
     const candidateYears = Number(
-      profile?.experience.match(/\b(\d+)\+?\s*(?:years|yrs)\b/i)?.[1] ?? NaN,
+      profile?.experience.match(
+        /\b(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)\b/i,
+      )?.[1] ?? NaN,
     );
     const junior = Number.isFinite(candidateYears)
       ? candidateYears < 2
@@ -190,15 +196,29 @@ export function rank(
           ? "Limited skill details from the portal"
           : "Scored from listed skills and role";
     if (filters.includes("fresher") && senior) continue;
-    const score = profile
+    const points = profile
+      ? {
+          coverage: Math.round(
+            (35 * match.length) / Math.max(1, match.length + missing.length),
+          ),
+          skills: Math.min(25, Math.round(match.length * 8.5)),
+          title: Math.min(20, role * 10),
+          experience: incompatible
+            ? -45
+            : junior && juniorRole
+              ? 20
+              : !junior &&
+                  Number.isFinite(candidateYears) &&
+                  experience &&
+                  candidateYears >= years
+                ? 10
+                : 0,
+        }
+      : undefined;
+    const score = points
       ? Math.max(
           0,
-          Math.round(
-            (35 * match.length) / Math.max(1, match.length + missing.length) +
-              Math.min(25, match.length * 8.5) +
-              Math.min(20, role * 10) +
-              (incompatible ? -45 : junior ? (juniorRole ? 20 : 0) : 10),
-          ),
+          Object.values(points).reduce((sum, n) => sum + n, 0),
         )
       : null;
     result.push({
@@ -209,6 +229,7 @@ export function rank(
       match,
       missing,
       score,
+      points,
       experience,
       mode,
       reason,
@@ -257,7 +278,12 @@ export async function search(
     );
     if (!settled.some((s) => s.status === "fulfilled"))
       throw Error("search failed");
-    return rank(rows, profile, filter);
+    const expected = profile && !explicitRole ? 2 : 1;
+    return {
+      jobs: rank(rows, profile, filter),
+      partial:
+        settled.filter((s) => s.status === "fulfilled").length < expected,
+    };
   } finally {
     await client.close();
   }

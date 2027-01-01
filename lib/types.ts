@@ -23,7 +23,23 @@ export type Job = {
   match: string[];
   missing: string[];
   score: number | null;
+  points?: {
+    coverage: number;
+    skills: number;
+    title: number;
+    experience: number;
+  };
 };
+export type Issue =
+  | "emi"
+  | "refund"
+  | "scholarship"
+  | "stipend"
+  | "unknown"
+  | "offline"
+  | "portal"
+  | "partial"
+  | "empty";
 export type Metric = {
   id: string;
   chat: string;
@@ -35,6 +51,7 @@ export type Metric = {
   cost: number | null;
   ms: number;
   gap: boolean;
+  issue?: Issue;
   count: number;
   mode: string;
 };

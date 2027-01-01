@@ -2,6 +2,7 @@ import { inferred, byStage } from "../lib/usage";
 import { useState } from "react";
 import type { Metric } from "../lib/types";
 import { ArrowLeft, LockKeyhole, RefreshCw } from "lucide-react";
+import { reviewItems } from "../lib/review";
 export function totals(rows: Metric[]) {
   const input = rows.flatMap((r) => r.stages).reduce((n, s) => n + s.input, 0);
   const output = rows
@@ -49,6 +50,7 @@ export default function Insights({
     (r) => !windowDays || r.time >= Date.now() - windowDays * 86400000,
   );
   const rows = selected ? all.filter((t) => t.chat === selected) : all;
+  const items = reviewItems(rows);
   const stats = totals(rows),
     votes = rows.filter((t) => t.feedback);
   const grouped = new Map<string, Metric[]>();
@@ -194,6 +196,24 @@ export default function Insights({
             values={rows.flatMap((r) => (inferred(r) ? [inferred(r)!] : []))}
           />
         </div>
+        <section className="panel review">
+          <h3>Needs attention</h3>
+          <small>
+            {items.length
+              ? "Grouped by issue in this view. A negative rating can also count toward another issue."
+              : "No issues or negative ratings in this view."}
+          </small>
+          {items.map((item) => (
+            <div key={item.label} className="issue">
+              <b>{item.count}</b>
+              <div>
+                <b>{item.label}</b>
+                <small>{item.topics.join(" · ")}</small>
+                <p>{item.action}</p>
+              </div>
+            </div>
+          ))}
+        </section>
         <div className="detailsGrid">
           <section className="panel table">
             <h3>Usage by stage</h3>

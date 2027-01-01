@@ -739,6 +739,141 @@ th {
 .copy {
   line-height: 1.6;
 }
+.profileHeading,
+.issue {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.profileHeading {
+  justify-content: space-between;
+}
+.profileHeading button,
+.compare > summary {
+  font-weight: 600;
+  color: #0c715d;
+  background: #ebf7f2;
+  padding: 7px 11px;
+  border-radius: 9px;
+}
+.profileHeading svg,
+.editProfile svg,
+.pair svg {
+  width: 15px;
+  height: 15px;
+}
+.editProfile {
+  display: grid;
+  gap: 10px;
+}
+.editProfile label {
+  font-weight: 600;
+  min-width: 0;
+}
+.editProfile input,
+.editProfile textarea {
+  display: block;
+  font-weight: 400;
+  width: 100%;
+  margin-top: 3px;
+  border: 1px solid #b7cec7;
+  border-radius: 8px;
+  padding: 7px;
+  resize: vertical;
+}
+.editProfile [role="alert"] {
+  color: #933d1d;
+}
+.editProfile .tags button {
+  padding: 9px 12px;
+}
+.editProfile .tags button[type="submit"] {
+  background: #0c715d;
+  color: white;
+}
+.evidence blockquote {
+  white-space: pre-line;
+  margin: 8px 0;
+  padding: 10px 13px;
+  background: #f3faf7;
+  border-left: 3px solid #71b8a4;
+}
+.compare {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.pair,
+.scoring dl {
+  display: grid;
+  gap: 8px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 10px 0;
+}
+.pair select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+  padding: 7px;
+}
+.pair small {
+  grid-column: span 2;
+  border-top: 1px solid #dce9e1;
+  padding-top: 7px;
+}
+.pair b,
+.scoring dd {
+  color: #0c715d;
+}
+.scoring {
+  margin: 6px 0;
+}
+.scoring dl {
+  grid-template-columns: 1fr auto;
+  background: #f3faf7;
+  padding: 10px;
+  border-radius: 8px;
+}
+.scoring dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.review {
+  margin-bottom: 16px;
+}
+.review h3 {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.issue {
+  align-items: flex-start;
+  border-top: 1px solid #dce9e1;
+  padding-top: 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.issue > b {
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: #fff1d9;
+  color: #7a4a14;
+}
+.issue p {
+  margin-top: 3px;
+}
+@media (max-width: 640px) {
+  .editProfile input,
+  .editProfile textarea {
+    font-size: 16px;
+  }
+  .pair {
+    font-size: 13px;
+    column-gap: 10px;
+  }
+  .job.editProfile {
+    padding: 10px;
+  }
+}
 @media (max-width: 900px) {
   .detailsGrid {
     grid-template-columns: 1fr;

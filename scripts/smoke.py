@@ -22,6 +22,13 @@ with sync_playwright() as p:
   print(t.locator(".copy").inner_text(),flush=True)
   assert "20,060" in t.locator(".copy").inner_text()
   assert "Both plans offer a personal referral" in t.locator(".copy").inner_text()
+  t.get_by_text("Alumnx overview · page 7",exact=True).click()
+  quote=t.locator(".evidence blockquote").first
+  assert "20,060" in quote.inner_text() and "25,000" in quote.inner_text()
+  t.get_by_text("Read full page 7",exact=True).click()
+  assert quote.text_content() in t.locator(".evidence .excerpt").first.text_content()
+  t.get_by_text("Read full page 7",exact=True).click()
+  t.screenshot(path=".local/evidence.png")
   t.get_by_role("button",name="Happy",exact=True).click()
   t.locator('[aria-pressed=true]').wait_for(timeout=15000)
   t.reload(wait_until="networkidle")
@@ -32,6 +39,17 @@ with sync_playwright() as p:
   print(t.locator('article').last.inner_text()[:650],flush=True)
   assert t.locator('a[href^="https://alumnx.com/jobs/"]').count()>0
   t.screenshot(path=".local/results.png")
+  t.get_by_text("Compare jobs",exact=True).click()
+  a,b2=t.get_by_label("First job"),t.get_by_label("Second job")
+  assert a.input_value()=="0" and b2.input_value()=="1"
+  a.select_option("1")
+  assert b2.input_value()=="0"
+  assert t.locator(".pair a").first.get_attribute("href")==t.locator(".job a").nth(1).get_attribute("href")
+  t.locator(".pair").scroll_into_view_if_needed()
+  assert t.locator(".stream").evaluate("el=>el.scrollWidth<=el.clientWidth")
+  t.screenshot(path=".local/pair.png")
+  t.locator(".scoring summary").first.click()
+  assert t.locator(".scoring").first.locator("dd").count()==4
   t.get_by_label("Open menu").click()
   t.get_by_text("Insights",exact=True).click()
   assert t.locator(".table").last.locator("tbody tr").count()==2
@@ -63,6 +81,41 @@ with sync_playwright() as p:
   assert t.locator("article").count()==0
   t.locator('nav button').first.click()
   assert t.locator("article").count()==4
+  t.set_viewport_size({"width":360,"height":780})
+  t.get_by_role("button",name="Edit profile").click()
+  t.get_by_label("Target role").fill("Python Developer")
+  t.get_by_role("textbox",name="Experience").fill("1 year of experience")
+  t.get_by_label("Skills, separated by commas").fill("Python, SQL, python, Docker, test@example.com")
+  t.get_by_role("button",name="Refresh matches").click()
+  assert "contact" in t.locator(".editProfile [role=alert]").inner_text()
+  t.get_by_label("Skills, separated by commas").fill("Python, SQL, Docker, Docker")
+  assert t.locator(".stream").evaluate("el=>el.scrollWidth<=el.clientWidth")
+  with t.expect_response("**/api/chat",timeout=50000) as refresh:
+   t.get_by_role("button",name="Refresh matches").click()
+  data=refresh.value.json()
+  assert data["query"]=="Python Developer" and not data["filters"]
+  assert data["cost"]==0 and data["mood"] is None
+  assert [s["name"] for s in data["stages"]]==["MCP search + ranking"]
+  print("Refreshed profile",data["ms"],"ms, 0 Compass model tokens",len(data["jobs"]),"jobs",flush=True)
+  t.locator("article").nth(4).wait_for(timeout=50000)
+  t.reload(wait_until="networkidle")
+  edited=t.locator('article').last
+  assert "Python Developer" in edited.locator(".job h3").first.inner_text()
+  assert edited.locator(".job").first.locator(".tags span").count()==3
+  assert edited.locator(".scoring").count()>0
+  assert "extraction" not in edited.text_content()
+  assert "Clear filters" not in edited.inner_text()
+  assert t.get_by_role("button",name="Edit profile").count()==1
+  t.get_by_label("Message",exact=True).fill("Can I pay by EMI?")
+  t.get_by_role("button",name="Send",exact=True).click()
+  t.locator("article").nth(5).wait_for(timeout=50000)
+  assert "support@alumnx.com" in t.locator(".copy").last.inner_text()
+  t.get_by_label("Open menu").click()
+  t.get_by_text("Insights",exact=True).click()
+  assert "Payment plans" in t.locator(".review").inner_text()
+  assert "Negative ratings" in t.locator(".review").inner_text()
+  t.locator(".review").scroll_into_view_if_needed()
+  t.screenshot(path=".local/review.png")
   fresh=b.new_page()
   fresh.goto(url,wait_until="networkidle")
   assert fresh.locator("article").count()==0
@@ -70,6 +123,7 @@ with sync_playwright() as p:
   assert not errors,errors
   print("PASS")
  except:
+  t.screenshot(path=".local/failed.png")
   print(t.locator('body').inner_text()[-650:])
   raise
  finally:b.close()

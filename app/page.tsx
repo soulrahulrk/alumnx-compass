@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Compass,
   Plus,
@@ -23,7 +23,9 @@ import {
   ChevronRight,
   GraduationCap,
 } from "lucide-react";
-import type { Thread, Turn, Mood } from "../lib/types";
+import type { Thread, Turn, Mood, Profile } from "../lib/types";
+import { CompareJobs, ProfileCard, Score } from "./JobTools";
+import { passage } from "../lib/excerpts";
 import Insights, { totals } from "./Insights";
 import { byStage } from "../lib/usage";
 import { compact, restore } from "../lib/history";
@@ -62,13 +64,21 @@ function Message({
   t,
   vote,
   send,
+  currentProfile,
+  disabled,
 }: {
   t: Turn;
   vote: (m: Mood) => void;
-  send: (q: string) => void;
+  send: (q: string, profile?: Profile) => void;
+  currentProfile: boolean;
+  disabled: boolean;
 }) {
   const usage = totals([t]);
   const skills = t.profile && t.jobs ? gaps(t.jobs) : [];
+  const excerpts = useMemo(
+    () => t.sources.map((s) => passage(s.text, t.question, t.answer)),
+    [t.sources, t.question, t.answer],
+  );
   return (
     <article>
       <div className="user bubble">
@@ -77,32 +87,31 @@ function Message({
       </div>
       <div className="bot bubble">
         {t.profile && t.category === "Résumé" && (
-          <section className="job">
-            <small>Résumé profile</small>
-            <h3>{t.profile.role}</h3>
-            <p>{t.profile.education}</p>
-            <p>{t.profile.experience}</p>
-            <div className="tags">
-              {t.profile.skills.map((s) => (
-                <span key={s}>{s}</span>
-              ))}
-            </div>
-          </section>
+          <ProfileCard
+            profile={t.profile}
+            disabled={disabled}
+            edit={
+              currentProfile
+                ? (profile) =>
+                    send("Updated profile · refresh job matches", profile)
+                : undefined
+            }
+          />
         )}
         <div className="copy">
           {t.answer
             .split("**")
             .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
         </div>
+        {t.jobs && t.jobs.length >= 2 && <CompareJobs jobs={t.jobs} />}
         {!!skills.length && (
           <section className="job">
             <h3>Skills to explore</h3>
-            <small>
-              Listed in these jobs and absent from the extracted profile
-            </small>
+            <small>Listed in these jobs and absent from this profile</small>
             {skills.map((s) => (
               <p key={s.name}>
-                <b>{s.name}</b> · {s.count} of {t.jobs?.length} roles{" "}
+                <b>{s.name}</b> · {s.count} of {t.jobs?.length}{" "}
+                {t.jobs?.length === 1 ? "role" : "roles"}{" "}
                 {s.week ? " · Accelerator week " + s.week : ""}
               </p>
             ))}
@@ -123,9 +132,13 @@ function Message({
             </h3>
             {job.score !== null && (
               <>
-                <b>Fit score · {job.score}/100</b>
+                <Score job={job} />
                 <small>{job.reason}</small>
-                <p>Matched · {job.match.join(", ") || "Limited skill data"}</p>
+                <p>
+                  Matched ·{" "}
+                  {job.match.join(", ") ||
+                    (job.missing.length ? "No matches" : "Limited skill data")}
+                </p>
                 {!!job.missing.length && (
                   <p>Not on profile · {job.missing.join(", ")}</p>
                 )}
@@ -144,16 +157,26 @@ function Message({
               ...(t.filters?.length ? ["Clear filters"] : []),
               ...(t.profile ? ["Which skills am I missing?"] : []),
             ].map((p) => (
-              <button key={p} onClick={() => send(p)}>
+              <button key={p} disabled={disabled} onClick={() => send(p)}>
                 {p}
               </button>
             ))}
           </div>
         )}
-        {t.sources.map((s) => (
-          <details key={s.page}>
+        {t.sources.map((s, i) => (
+          <details key={s.page} className="evidence">
             <summary>Alumnx overview · page {s.page}</summary>
-            <div className="excerpt">{s.text}</div>
+            {excerpts[i] && excerpts[i] !== s.text ? (
+              <>
+                <blockquote>{excerpts[i]}</blockquote>
+                <details>
+                  <summary>Read full page {s.page}</summary>
+                  <div className="excerpt">{s.text}</div>
+                </details>
+              </>
+            ) : (
+              <div className="excerpt">{s.text}</div>
+            )}
           </details>
         ))}
         <div className="reactions">
@@ -206,6 +229,9 @@ export default function Home() {
     scroll = useRef<HTMLDivElement>(null);
   const turns = threads.find((t) => t.id === active)?.turns || [],
     usage = totals(turns);
+  const latestProfile = turns.findLast(
+    (t) => t.category === "Résumé" && t.profile,
+  )?.id;
   useEffect(() => {
     try {
       const saved = restore(localStorage.getItem(key));
@@ -239,8 +265,8 @@ export default function Home() {
     warn("");
     show(false);
   }
-  async function send(question: string) {
-    if (pending || (!question.trim() && !file)) return;
+  async function send(question: string, updated?: Profile) {
+    if (pending || (updated && file) || (!question.trim() && !file)) return;
     if (/api\.alumnx\.com\/mcp\/|nvapi-[\w-]{12,}/i.test(question)) {
       warn("Remove private keys or MCP links before sending.");
       return;
@@ -272,7 +298,7 @@ export default function Home() {
           ].join(" "),
         )
         .join("; ") || "");
-    const history = turns.map(context).join("\n");
+    const history = updated ? "" : turns.map(context).join("\n");
     form.set(
       "data",
       JSON.stringify({
@@ -282,15 +308,16 @@ export default function Home() {
           history.length > 6500
             ? history.slice(0, 900) + "\n…" + history.slice(-5500)
             : history,
-        profile: turns.at(-1)?.profile,
-        previous: turns.findLast((t) => t.query)?.query,
-        filters: turns.findLast((t) => t.query)?.filters,
+        profile: updated ?? turns.at(-1)?.profile,
+        revised: !!updated,
+        previous: updated ? undefined : turns.findLast((t) => t.query)?.query,
+        filters: updated ? undefined : turns.findLast((t) => t.query)?.filters,
       }),
     );
     if (file) form.set("file", file);
     wait(label);
     warn("");
-    type("");
+    if (!updated) type("");
     try {
       const res = await fetch("/api/chat", { method: "POST", body: form });
       const data = await res.json();
@@ -310,7 +337,7 @@ export default function Home() {
           ? "Could not reach Compass. Please retry."
           : (e as Error).message,
       );
-      type(question);
+      if (!updated) type(question);
     } finally {
       wait("");
     }
@@ -503,6 +530,8 @@ export default function Home() {
                   t={t}
                   vote={(v) => rate(t, v)}
                   send={send}
+                  currentProfile={latestProfile === t.id}
+                  disabled={!!pending || !!file}
                   key={t.id}
                 />
               ))}

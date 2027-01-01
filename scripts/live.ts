@@ -16,6 +16,10 @@ async function ask(
 async function run() {
   const invalid = await ask("", new File(["bad"], "invalid.pdf"));
   assert.equal(invalid.status, 400);
+  assert.equal(
+    (await ask("Edit profile", undefined, { revised: true })).status,
+    400,
+  );
   const xml =
     "<w:document><w:p><w:t>Fictional test developer. B.Tech Computer Science graduate 2026. Fresher. Skills: React, JavaScript, SQL, Python, Docker and FastAPI. Built a chatbot project.</w:t></w:p></w:document>";
   const file = new File(
@@ -47,6 +51,7 @@ async function run() {
   console.log("Follow-up search", ref.jobs?.length);
   const out: Reply = await (await ask("What is the refund policy?")).json();
   assert.ok(out.gap && !out.sources.length);
+  assert.equal(out.issue, "refund");
   const wrong = await fetch(url + "/api/admin", {
     headers: { Authorization: "Bearer incorrect" },
   });

@@ -6,10 +6,10 @@ Compass answers questions from the Alumnx overview, extracts a candidate profile
 
 ## Two-minute walkthrough
 
-1. Select **Explore programs**. Open the referenced pages, then ask “Does that guarantee a job?” and “Can I pay by EMI?”.
-2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Review extracted evidence, match reasons and the skills mapped to Accelerator weeks. Visit a job using the portal link.
-3. Ask “Remote only” or “Which skills am I missing?”. Reload to resume the conversation. The top-right usage control shows conversation totals. Open an answer’s usage row to see individual stages. Filter Insights by period and conversation for daily usage, stage costs and feedback coverage.
-4. Rate one response. Open **Insights** and filter by chat. Compare explicit feedback to inferred sentiment and inspect the cost per interaction.
+1. Select **Explore programs**. Open the page 7 excerpt, then the full page. Ask “Does that guarantee a job?” and “Can I pay by EMI?”.
+2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
+3. Select **Compare jobs** when two or more roles are available. Change either selection, open a fit score to review the points, and check a listing on Alumnx. Try “Remote only” or “Which skills am I missing?”. Reload to resume the conversation.
+4. Rate one response. In **Insights**, filter by chat and inspect **Needs attention** for the EMI question. Compare explicit feedback to inferred sentiment and check the cost per interaction. The usage control at the top of the chat shows conversation totals.
 
 ## Local setup
 
@@ -48,6 +48,10 @@ Open http://localhost:3000. For production use `npm run build` followed by `npm 
 - **Boundaries.** Type validation, file constraints, an in-process request limit and private server secrets are designed for a challenge demo. For wider rollout add distributed quotas, account authentication, malware scanning, storage retention rules and monitoring. The admin password should stay with the operator.
 
 ## Verification
+
+The browser selects exact passages from the stored overview pages. Excerpts use section boundaries where possible and word overlap otherwise. Always check the full page for context. Comparison runs locally. Profile corrections repeat the Alumnx searches without running extraction or inferring sentiment from a button click. Job score components are rounded individually. A candidate with unreported experience receives no experience bonus.
+
+Each new response can include one predefined issue code. This distinguishes missing policies, empty results, incomplete searches, portal failures and offline replies. Explicit negative ratings are counted independently. Older gaps without codes appear under other unanswered questions. The grouped actions are review suggestions for the team.
 
 ```sh
 npm test
