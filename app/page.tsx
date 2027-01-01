@@ -108,6 +108,15 @@ function Message({
             .split("**")
             .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
         </div>
+        {t.cloudSave && (
+          <small className="saveReceipt" role="status">
+            {t.cloudSave === "saved"
+              ? "Saved for 7 days at upload. Manage copies in Insights → Saved résumés."
+              : t.cloudSave === "skipped"
+                ? "No cloud copy saved. Saving requires cookies and a readable résumé."
+                : "Cloud save unconfirmed. Check Insights → Saved résumés before retrying."}
+          </small>
+        )}
         {hasResults && <JobList jobs={jobs} />}
         {latestSearch &&
           (hasResults ||
@@ -243,6 +252,7 @@ export default function Home() {
     [file, attach] = useState<File>();
   const [info, show] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [consentedFile, consent] = useState<File>();
   const [manual, setManual] = useState(false);
   const [scanProgress, setScanProgress] = useState("");
   const scanController = useRef<AbortController | null>(null);
@@ -308,6 +318,7 @@ export default function Home() {
     else box.scrollTop = box.scrollHeight;
   }, [active, turns.length, pending, dash, scanProgress]);
   function open(id: string) {
+    consent(undefined);
     select(id);
     toggle(false);
     type("");
@@ -380,7 +391,22 @@ export default function Home() {
     warn("");
     if (!updated) type("");
     try {
-      const submit = () => fetch("/api/chat", { method: "POST", body: form });
+      const wantsSave = !!file && !updated && consentedFile === file;
+      const ready =
+        wantsSave &&
+        (await fetch("/api/saves", {
+          method: "POST",
+          headers: { "x-compass-save": "1" },
+          signal: AbortSignal.timeout(5000),
+        })
+          .then((r) => r.ok)
+          .catch(() => false));
+      const submit = () =>
+        fetch("/api/chat", {
+          method: "POST",
+          body: form,
+          headers: ready ? { "x-compass-save": "1" } : undefined,
+        });
       let res = await submit();
       let data = await res.json();
       if (res.status === 202 && data.scan === true && file && !updated) {
@@ -397,6 +423,7 @@ export default function Home() {
           controller.signal.throwIfAborted();
           form.delete("file");
           form.delete("canScan");
+          if (ready) form.set("scanOriginal", file);
           form.set("scanText", text);
         } catch {
           throw Error(
@@ -413,6 +440,7 @@ export default function Home() {
         data = await res.json();
       }
       if (!res.ok) throw Error(data.error || "Please retry.");
+      if (wantsSave && !ready) data.cloudSave = "unconfirmed";
       const saved = await update((old) => {
         const current = old.find((t) => t.id === id)?.turns;
         if (active && !current) return old;
@@ -427,6 +455,7 @@ export default function Home() {
           "This chat was deleted in another tab. Start a new chat to continue.",
         );
       attach(undefined);
+      consent(undefined);
       setManual(false);
     } catch (e) {
       warn(
@@ -769,6 +798,23 @@ export default function Home() {
             </dialog>
           )}
           {file && (
+            <label className="saveConsent">
+              <input
+                type="checkbox"
+                disabled={!!pending}
+                checked={consentedFile === file}
+                onChange={(e) => consent(e.target.checked ? file : undefined)}
+              />
+              <span>
+                Save this résumé and matches for 7 days in Supabase.
+                <small>
+                  Optional. The project owner can review them. Delete in
+                  Insights on this browser.
+                </small>
+              </span>
+            </label>
+          )}
+          {file && (
             <div className="attachment">
               <FileText />
               <span title={file.name}>{file.name}</span>
@@ -777,6 +823,7 @@ export default function Home() {
                 disabled={!!pending}
                 onClick={() => {
                   attach(undefined);
+                  consent(undefined);
                   warn("");
                 }}
               >
@@ -806,6 +853,7 @@ export default function Home() {
                   return;
                 }
                 warn("");
+                consent(undefined);
                 attach(f);
               }}
             />

@@ -58,6 +58,7 @@ export type Metric = {
   mode: string;
 };
 export type Reply = Metric & {
+  cloudSave?: "saved" | "unconfirmed" | "skipped";
   answer: string;
   searchSummary?: string;
   sources: { page: number; text: string }[];
