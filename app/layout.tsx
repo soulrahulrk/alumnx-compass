@@ -2,6 +2,7 @@ import "./style.css";
 import "./conversation.css";
 import "./insights.css";
 import localFont from "next/font/local";
+import Performance from "./Performance";
 
 const sans = localFont({
   src: "../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2",
@@ -23,7 +24,10 @@ export const metadata = {
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={sans.variable + " " + serif.variable}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {process.env.VERCEL_ENV === "production" && <Performance />}
+      </body>
     </html>
   );
 }

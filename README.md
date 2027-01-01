@@ -60,6 +60,10 @@ Open http://localhost:3000. For production use `npm run build` followed by `npm 
 
 ## Verification
 
+[GitHub Actions](https://github.com/soulrahulrk/alumnx-compass/actions/workflows/ci.yml) runs a clean install, tests, type checking and a production build on pushes and pull requests. The workflow uses a standard Linux runner with read-only repository access and no application secrets. Run the tests that use real services separately.
+
+Vercel Speed Insights measures page performance in production. The app restricts the reported route to the home page and removes URL queries and fragments. These measurements are independent of the chat and model usage reports in Insights.
+
 The browser selects exact passages from the stored overview pages. Excerpts use section boundaries where possible and word overlap otherwise. Always check the full page for context. Comparison runs locally. Profile corrections repeat the Alumnx searches without running extraction or inferring sentiment from a button click. Job score components are rounded individually. A candidate with unreported experience receives no experience bonus.
 
 Explicit skill lists from overlapping listings are merged before ranking. Matching uses full skill names and a small alias list. For example, React.js and React count once, while React Native stays separate. A fallback scans free text when no skill list is supplied. Generated rupee amounts are checked against complete amounts in the retrieved excerpts. A matching amount alone cannot establish that the answer associated it with the correct program.
