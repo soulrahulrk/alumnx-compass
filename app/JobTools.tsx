@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, PencilLine, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ChevronDown, PencilLine, RefreshCw } from "lucide-react";
 import type { Job, Profile } from "../lib/types";
 import { validateEdits } from "../lib/profile";
 
@@ -16,22 +16,34 @@ export function ProfileCard({
   if (!edit || !editing)
     return (
       <section className="job profile">
-        <div className="profileHeading">
-          <small>Résumé profile</small>
-          {edit && (
-            <button disabled={disabled} onClick={() => toggle(true)}>
-              <PencilLine /> Edit profile
-            </button>
-          )}
-        </div>
-        <h3>{profile.role}</h3>
-        <p>{profile.education}</p>
-        <p>{profile.experience}</p>
-        <div className="tags">
-          {profile.skills.map((s, i) => (
-            <span key={i}>{s}</span>
-          ))}
-        </div>
+        <details>
+          <summary>
+            <h3>{profile.role}</h3>
+            <span>
+              {profile.skills.length}{" "}
+              {profile.skills.length === 1 ? "skill" : "skills"}
+            </span>
+            <ChevronDown />
+          </summary>
+          <div className="profileBody">
+            {profile.education && <p>{profile.education}</p>}
+            {profile.experience && <p>{profile.experience}</p>}
+            <div className="tags">
+              {profile.skills.map((s, i) => (
+                <span key={i}>{s}</span>
+              ))}
+            </div>
+          </div>
+        </details>
+        {edit && (
+          <button
+            className="editLink"
+            disabled={disabled}
+            onClick={() => toggle(true)}
+          >
+            <PencilLine /> Edit profile
+          </button>
+        )}
       </section>
     );
   return (
@@ -148,34 +160,142 @@ export function ProfileForm({
   );
 }
 
-export function Score({ job }: { job: Job }) {
+function Score({ job }: { job: Job }) {
   const { points, score } = job;
-  if (!points) return <b>Fit score · {score}/100</b>;
   return (
     <details className="scoring">
       <summary>
-        <b>Fit score · {score}/100</b> · How it adds up
+        <b>Fit {score}/100</b>
+        <ChevronDown />
       </summary>
-      <dl>
-        <dt>Share of skills matched</dt>
-        <dd>{points.coverage} / 35</dd>
-        <dt>Number of skills matched</dt>
-        <dd>{points.skills} / 25</dd>
-        <dt>Target title overlap</dt>
-        <dd>{points.title} / 20</dd>
-        <dt>Experience adjustment</dt>
-        <dd>
-          {points.experience > 0 ? "+" : ""}
-          {points.experience}
-        </dd>
-      </dl>
-      <small>
-        Experience adds 20 for entry-level alignment or 10 for meeting a stated
-        minimum. A likely seniority mismatch costs 45 points. Otherwise it adds
-        zero. This score measures overlap with the listing. Hiring odds are
-        unknown.
-      </small>
+      <div className="scoreBody">
+        {job.reason && <p>{job.reason}</p>}
+        {!!job.match.length && (
+          <p>
+            <strong>Matched</strong> {job.match.join(", ")}
+          </p>
+        )}
+        {!!job.missing.length && (
+          <p>
+            <strong>Missing from your profile</strong> {job.missing.join(", ")}
+          </p>
+        )}
+        {points && (
+          <>
+            <strong>How it adds up</strong>
+            <dl>
+              <dt>Share of skills matched</dt>
+              <dd>{points.coverage} / 35</dd>
+              <dt>Number of skills matched</dt>
+              <dd>{points.skills} / 25</dd>
+              <dt>Target role</dt>
+              <dd>{points.title} / 20</dd>
+              <dt>Experience</dt>
+              <dd>
+                {points.experience > 0 ? "+" : ""}
+                {points.experience}
+              </dd>
+            </dl>
+          </>
+        )}
+        <small>
+          Fit measures overlap with your profile. It can’t predict hiring.
+        </small>
+      </div>
     </details>
+  );
+}
+
+function Listing({
+  job,
+  index,
+  tied,
+}: {
+  job: Job;
+  index: number;
+  tied: boolean;
+}) {
+  const total = job.match.length + job.missing.length;
+  const ranked = job.score !== null;
+  const place = [job.company, job.location, job.mode, job.experience].filter(
+    Boolean,
+  );
+  return (
+    <section className="job listing">
+      <h3>
+        <span>{index + 1}.</span> {job.title}
+      </h3>
+      <p className="location">{[...new Set(place)].join(" · ")}</p>
+      {ranked && (
+        <>
+          {tied && <small>Tied for first</small>}
+          {(job.points?.experience ?? 0) < 0 && (
+            <p className="caution">
+              This role may require more experience than your profile shows.
+            </p>
+          )}
+          <p className="skillLine">
+            {job.match.length ? (
+              <>
+                <strong>
+                  {job.match.length} of {total} skills
+                </strong>{" "}
+                · {job.match.slice(0, 3).join(", ")}
+                {job.match.length > 3 ? " +" + (job.match.length - 3) : ""}
+              </>
+            ) : total ? (
+              "No confirmed skill matches"
+            ) : (
+              "Limited skill information"
+            )}
+          </p>
+          <Score job={job} />
+        </>
+      )}
+      <a
+        target="_blank"
+        rel="noreferrer"
+        href={job.url}
+        aria-label={"View on Alumnx · " + job.title + " · " + job.company}
+      >
+        View on Alumnx <ArrowUpRight />
+      </a>
+    </section>
+  );
+}
+
+export function JobList({ jobs }: { jobs: Job[] }) {
+  const count = jobs[0].score === null ? 3 : 2;
+  const render = (job: Job, index: number) => (
+    <Listing
+      key={job.url}
+      index={index}
+      job={job}
+      tied={
+        jobs.length > 1 &&
+        jobs[0].score !== null &&
+        jobs[0].score === jobs[1].score &&
+        job.score === jobs[0].score
+      }
+    />
+  );
+  const more = jobs.length - count;
+  return (
+    <>
+      {jobs.slice(0, count).map(render)}
+      {more > 0 && (
+        <details className="moreJobs">
+          <summary>
+            <span>
+              Show {more} more {more === 1 ? "job" : "jobs"}
+            </span>
+            <span>Show fewer jobs</span>
+            <ChevronDown />
+          </summary>
+          {jobs.slice(count).map((j, i) => render(j, i + count))}
+        </details>
+      )}
+    </>
   );
 }
 

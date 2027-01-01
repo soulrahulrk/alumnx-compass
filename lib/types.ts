@@ -59,6 +59,7 @@ export type Metric = {
 };
 export type Reply = Metric & {
   answer: string;
+  searchSummary?: string;
   sources: { page: number; text: string }[];
   profile?: Profile;
   jobs?: Job[];

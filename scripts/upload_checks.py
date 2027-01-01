@@ -28,7 +28,7 @@ with sync_playwright() as p:
             "name": "scan.pdf", "mimeType": "application/pdf", "buffer": payload
         })
         with tab.expect_response("**/api/chat") as read:
-            tab.get_by_role("button", name="Send", exact=True).click()
+            tab.get_by_role("button", name="Find jobs", exact=True).click()
         assert read.value.status == 400 and read.value.json()["manual"]
         tab.locator('footer [role=alert]').wait_for()
         tab.get_by_role("button", name="Enter profile").click()
@@ -76,11 +76,30 @@ with sync_playwright() as p:
         assert "sample-resume.pdf" in tab.locator(".attachment").inner_text()
         assert not tab.locator("article").count()
         with tab.expect_response("**/api/chat", timeout=55000) as sample:
-            tab.get_by_role("button", name="Send", exact=True).click()
+            tab.get_by_role("button", name="Find jobs", exact=True).click()
         result = sample.value.json()
         assert sample.value.ok and result["jobs"] and result["profile"]["skills"]
         assert "Python" in result["profile"]["skills"]
         tab.locator("article").first.wait_for()
+        links = tab.locator(".listing a")
+        assert links.count() == len(result["jobs"])
+        assert [link.get_attribute("href") for link in links.all()] == [job["url"] for job in result["jobs"]]
+        assert tab.locator(".listing a:visible").count() == min(2, len(result["jobs"]))
+        assert tab.locator(".profile summary").is_visible()
+        assert not tab.locator(".profileBody").is_visible()
+        for width, height in [(320,660), (360,740), (390,844), (1366,810)]:
+            tab.set_viewport_size({"width":width, "height":height})
+            assert tab.locator(".stream").evaluate("""stream=>{
+                const bounds=stream.getBoundingClientRect()
+                const link=stream.querySelector('.listing a').getBoundingClientRect()
+                return link.top>=bounds.top && link.bottom<=bounds.bottom && stream.scrollWidth<=stream.clientWidth
+            }"""), width
+        if len(result["jobs"]) > 2:
+            tab.locator(".moreJobs > summary").click()
+            assert tab.locator(".listing a:visible").count() == len(result["jobs"])
+        tab.locator(".profile summary").click()
+        assert "Python" in tab.locator(".profileBody").inner_text()
+        print("PASS first job visible at four sizes, all links preserved, profile expandable")
         print("PASS sample PDF, profile and", len(result["jobs"]), "ranked jobs")
         assert not errors, errors
         print("PASS scan guidance, manual profile, no file resent, ranked jobs, rating, summary, reopen, reload")

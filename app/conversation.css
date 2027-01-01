@@ -1,5 +1,5 @@
 .messages {
-  padding: 28px 0 18px;
+  padding: 20px 0 14px;
   height: fit-content;
 }
 article {
@@ -10,7 +10,7 @@ article {
   max-width: 90%;
   padding: 16px 20px;
   border-radius: 17px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   overflow-wrap: anywhere;
 }
 .user {
@@ -50,6 +50,7 @@ time {
 .bot:has(.listing),
 .bot:has(.editProfile) {
   width: 100%;
+  max-width: 100%;
 }
 .pulse {
   color: var(--green);
@@ -103,9 +104,16 @@ summary {
   max-height: 340px;
   overflow: auto;
 }
+.replyMeta {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 10px;
+}
 .reactions {
   gap: 3px;
-  margin-top: 10px;
   flex-wrap: wrap;
 }
 .reactions button {
@@ -118,8 +126,9 @@ summary {
   color: var(--green);
   box-shadow: inset 0 0 0 1px #89b8a4;
 }
+
 .turnUsage {
-  margin-top: 6px;
+  margin: 0 0 0 auto;
   font-size: 0.81rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -127,7 +136,34 @@ summary {
 .turnUsage summary {
   font-size: 0.81rem;
   color: var(--muted);
-  font-weight: 450;
+  font-weight: 500;
+  width: fit-content;
+  margin-left: auto;
+  padding: 10px 3px;
+  min-height: 40px;
+}
+.turnUsage[open] {
+  flex-basis: 100%;
+}
+.turnUsage[open] summary {
+  margin-bottom: 8px;
+}
+.searchNotes {
+  white-space: pre-line;
+  padding: 10px 0 14px;
+  font-size: 0.91rem;
+  color: var(--ink);
+}
+.searchSummary {
+  color: var(--muted);
+  font-size: 0.93rem;
+  line-height: 1.5;
+  max-width: none;
+  padding: 2px 0 10px;
+}
+.searchSummary::first-line {
+  color: var(--ink);
+  font-weight: 600;
 }
 .turnUsage p {
   margin-block: 5px;
@@ -185,38 +221,78 @@ summary {
 .tags button:hover:not(:disabled) {
   border-color: #44755c;
 }
-.profile,
-.editProfile {
-  background: #f2f6ee;
-  padding: 17px 19px;
-  border-radius: 10px;
-  margin-bottom: 18px;
+.profile {
+  position: relative;
+  margin-bottom: 6px;
 }
-.profile .tags {
-  margin-top: 13px;
+.profile details {
+  margin: 0;
 }
-.profile .tags span {
-  background: white;
-  color: #285842;
-  border: 1px solid #d3e0d4;
-}
-.profileHeading {
+.profile summary,
+.scoring summary,
+.moreJobs > summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+  width: fit-content;
+  min-height: 42px;
+  list-style: none;
+}
+.profile summary::-webkit-details-marker,
+.scoring summary::-webkit-details-marker,
+.moreJobs > summary::-webkit-details-marker {
+  display: none;
+}
+.profile:has(.editLink) summary {
+  max-width: calc(100% - 105px);
+}
+.profile summary h3 {
+  margin: 0;
+  font:
+    600 1.36rem/1.22 var(--serif),
+    Georgia,
+    serif;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+}
+.profile summary span {
+  font-size: 0.85rem;
+  font-weight: 450;
+  white-space: nowrap;
+  color: var(--muted);
+  margin-left: 5px;
+}
+.profileBody {
+  padding: 2px 0 12px;
+}
+.profileBody p {
+  margin: 3px 0;
+}
+.profile .tags {
+  margin-top: 10px;
+}
+.editLink {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 8px 0;
+  font-weight: 550;
+  min-height: 42px;
+  color: var(--green);
+  font-size: 0.88rem;
   gap: 6px;
 }
-.profileHeading small {
-  font-weight: 600;
-  color: var(--green);
+.profile svg,
+.editProfile svg,
+.pair svg,
+.scoring svg,
+.moreJobs > summary svg {
+  width: 16px;
+  height: 16px;
 }
-.profileHeading button {
-  font-weight: 600;
-  color: var(--green);
-  padding: 8px;
-  font-size: 0.88rem;
+details[open] > summary > .lucide-chevron-down {
+  transform: rotate(180deg);
 }
-.profile h3,
 .manual h3 {
   font:
     600 1.55rem/1.2 var(--serif),
@@ -224,11 +300,11 @@ summary {
     serif;
   letter-spacing: -0.03em;
 }
-.profileHeading svg,
-.editProfile svg,
-.pair svg {
-  width: 16px;
-  height: 16px;
+.editProfile {
+  background: var(--quiet);
+  padding: 17px 19px;
+  border-radius: 10px;
+  margin-bottom: 18px;
 }
 .editProfile {
   display: grid;
@@ -286,16 +362,26 @@ summary {
 .editProfile .tags button[type="submit"]:hover:not(:disabled) {
   background: var(--pine);
 }
-.compare {
-  margin-top: 14px;
+.compare,
+.gapList {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
 }
-.compare > summary {
-  color: var(--green);
-  background: var(--tint);
-  border-radius: 8px;
-  padding: 12px 15px;
-  font-size: 0.945rem;
+.compare > summary,
+.gapList > summary {
+  font-size: 0.94rem;
   font-weight: 600;
+  padding: 11px 0;
+  min-height: 44px;
+}
+.jobFilters {
+  margin: 10px 0 14px;
+}
+.jobFilters:empty {
+  display: none;
+}
+.gapList .tags {
+  margin-bottom: 12px;
 }
 .pair,
 .scoring dl {
@@ -323,9 +409,6 @@ summary {
 .pair a {
   min-height: 40px;
 }
-.gapList {
-  margin: 22px 0;
-}
 .gapList p {
   display: flex;
   justify-content: space-between;
@@ -348,44 +431,93 @@ summary {
   margin: 12px 0;
 }
 .listing {
-  padding: 20px 0 14px;
-  border-top: 1px solid #bfd1c6;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0 8px;
 }
 .listing h3 {
-  font-size: 1.18rem;
-  margin: 7px 0 4px;
+  font-weight: 650;
+  font-size: 1.14rem;
+  margin: 0;
+  letter-spacing: -0.025em;
+  text-wrap: pretty;
 }
-.listing > small:first-child {
-  font-size: 0.895rem;
+.listing h3 span {
   font-weight: 500;
+  color: var(--muted);
+  margin-right: 3px;
 }
-.listing strong {
-  display: inline-block;
-  min-width: 8.3rem;
-  font-size: 0.86rem;
+.listing .location {
+  color: var(--muted);
+  font-size: 0.91rem;
+  margin: 3px 0 0;
 }
-.listing p {
-  margin: 4px 0;
+.listing .skillLine {
+  margin: 8px 0 0;
+  font-size: 0.915rem;
 }
-.listing small + p {
-  margin-top: 12px;
+.listing .caution {
+  color: var(--error);
+  font-size: 0.91rem;
 }
 .listing .scoring {
-  margin: 4px 0;
+  margin: 2px 0 0;
+}
+.listing .scoring summary {
+  color: var(--green);
+}
+.listing .scoreBody {
+  background: var(--quiet);
+  padding: 12px 15px;
+  margin: 3px 0 10px;
+  border-radius: 8px;
+}
+.scoreBody p {
+  margin: 0 0 7px;
+}
+.scoreBody > strong {
+  display: block;
+  margin-top: 14px;
+}
+.scoreBody p strong {
+  margin-right: 7px;
+}
+.listing > :is(h3, p, small, .scoring[open]) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.listing > a {
+  margin-top: 2px;
+}
+.listing > a {
+  font-size: 0.915rem;
+  min-height: 42px;
+}
+.moreJobs {
+  margin: 0;
+  border-block: 1px solid var(--line);
+}
+.moreJobs > summary {
+  margin: 0 auto;
+  min-height: 45px;
+  font-weight: 600;
+}
+.moreJobs[open] > summary span:first-child,
+.moreJobs:not([open]) > summary span:nth-child(2) {
+  display: none;
 }
 .scoring dl {
   grid-template-columns: 1fr auto;
-  background: var(--quiet);
-  padding: 14px;
-  border-radius: 8px;
+  margin-block: 6px 10px;
 }
 .scoring dd {
   margin: 0;
   font-weight: 600;
   text-align: right;
-}
-.scoring summary {
-  min-height: 38px;
 }
 @media (max-width: 720px) {
   .bubble {
@@ -405,27 +537,31 @@ summary {
   .job {
     padding-inline: 0;
   }
-  .profile,
   .editProfile {
     padding: 12px;
   }
-  .profileHeading {
-    flex-wrap: wrap;
-  }
-  .profileHeading button {
-    padding: 6px 0;
-    min-height: 40px;
-  }
-  .profile h3,
+  .profile summary h3,
   .manual h3 {
-    font-size: 1.31rem;
+    font-size: 1.23rem;
+  }
+  .listing h3 {
+    font-size: 1.075rem;
+  }
+  .listing .location,
+  .listing .skillLine {
+    font-size: 0.885rem;
+  }
+  .profile summary,
+  .scoring summary,
+  .editLink {
+    min-height: 44px;
+  }
+
+  .turnUsage summary {
+    min-height: 44px;
   }
   .gapList p {
     gap: 1px 9px;
-  }
-  .listing strong {
-    display: block;
-    margin-top: 9px;
   }
   .pair {
     font-size: 0.87rem;
@@ -465,19 +601,60 @@ summary {
   .bubble {
     padding: 11px;
   }
-  .profileHeading button {
-    gap: 5px;
+  .editLink {
+    font-size: 0.83rem;
   }
-  .profileHeading small {
-    font-size: 0.76rem;
+  .profile summary h3 {
+    font-size: 1.09rem;
   }
+  .listing > a {
+    font-size: 0.845rem;
+  }
+
   .gapList p {
     display: grid;
   }
-  .profileHeading button {
-    font-size: 0.81rem;
-  }
   .turnUsage summary {
     font-size: 0.76rem;
+  }
+}
+@media (max-width: 520px) {
+  .profile summary {
+    flex-wrap: wrap;
+    gap: 2px 5px;
+    padding-block: 4px;
+  }
+  .profile summary span {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.808rem;
+  }
+  .profile summary h3 {
+    max-width: calc(100% - 23px);
+  }
+  .profile:has(.editLink) summary {
+    max-width: calc(100% - 99px);
+  }
+  .profile {
+    margin-bottom: 1px;
+  }
+  .listing {
+    padding-block: 13px 6px;
+  }
+}
+@media (max-width: 340px) {
+  .reactions button {
+    min-width: 34px;
+    padding: 5px;
+  }
+
+  .scoring summary {
+    font-size: 0.8rem;
+    gap: 2px;
+  }
+  .listing > a {
+    font-size: 0.82rem;
+    gap: 2px;
   }
 }

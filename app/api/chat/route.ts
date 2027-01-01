@@ -73,6 +73,7 @@ export async function POST(req: Request) {
     | "gap"
     | "mode"
     | "jobs"
+    | "searchSummary"
     | "query"
     | "filters"
   >;
@@ -168,6 +169,8 @@ export async function POST(req: Request) {
     const filter = filters.join(" · ");
     let jobs: Job[] = [];
     let message = "";
+    let searchSummary: string | undefined;
+    const notices: string[] = [];
     const begin = Date.now();
     // Editing a form has no user utterance to classify.
     const inferred = revised
@@ -182,45 +185,46 @@ export async function POST(req: Request) {
       const response = await search(query, profile, filters, explicitRole);
       const limit = q.match(/\b(?:top|first)\s+([1-6])\b/i)?.[1];
       jobs = limit ? response.jobs.slice(0, Number(limit)) : response.jobs;
-      message = jobs.length
-        ? (profile
-            ? "I checked " +
-              response.screened +
-              " distinct " +
-              (response.screened === 1 ? "listing" : "listings") +
-              " on Alumnx Jobs. Showing "
-            : "I found ") +
-          jobs.length +
-          " " +
-          (profile
-            ? jobs.length === 1
-              ? "ranked match"
-              : "ranked matches"
-            : jobs.length === 1
-              ? "opening"
-              : "openings") +
-          (profile ? "" : " on Alumnx Jobs") +
-          (filter ? " for " + filter : "") +
-          ". " +
-          (profile
-            ? "\n\n" + matchAdvice(jobs)
-            : "Upload a résumé to rank these against your skills.")
-        : "No matching listings in the returned results for " +
-          [query, filter].filter(Boolean).join(" · ") +
-          ". Try another role or a broader location.";
       if (response.broader && jobs.length) {
-        message =
-          "The portal returned no listings for “" +
-          query +
-          "”. These are related results for “" +
-          response.broader +
-          "”, which can also match job descriptions.\n\n" +
-          message;
+        notices.push(
+          `No exact results for “${query}”. Showing jobs that mention “${response.broader}”.`,
+        );
       }
       if (response.partial) {
         searchIssue = "partial";
-        message +=
-          " Only one search method responded. Retry for a fuller search.";
+        notices.push(
+          "Partial results. Only one search method responded. Try again for a fuller search.",
+        );
+      }
+      if (jobs.length) {
+        const noun = profile
+          ? jobs.length === 1
+            ? "match"
+            : "matches"
+          : jobs.length === 1
+            ? "opening"
+            : "openings";
+        const count = profile
+          ? ` from ${response.screened} ${response.screened === 1 ? "listing" : "listings"}`
+          : "";
+        const term =
+          profile && !explicitRole && category === "Résumé"
+            ? ""
+            : ` for ${query}`;
+        searchSummary = `${jobs.length} ${noun}${term}${count}${filter ? " · " + filter : ""}`;
+        message =
+          searchSummary +
+          "\n\n" +
+          (profile
+            ? matchAdvice(jobs)
+            : "Attach a résumé to see which jobs match your skills.");
+      } else {
+        message =
+          "No matches for " +
+          [query, filter].filter(Boolean).join(" · ") +
+          (filter
+            ? ". Clear filters or try another role."
+            : ". Try a related role or a broader location.");
       }
     } catch {
       searchIssue = "portal";
@@ -234,15 +238,17 @@ export async function POST(req: Request) {
       ms: Date.now() - begin,
     });
     if (basic)
-      message =
-        "I used basic text matching because AI extraction didn’t finish. Check the suggested role and skills with Edit profile.\n\n" +
-        message;
+      notices.push(
+        "AI extraction didn’t finish. I used basic text matching. Check your role and skills in Edit profile.",
+      );
     if (stages.some((s) => s.limited))
-      message =
-        "Your profile shows the first 35 distinct skills. Use Edit profile to prioritize the most relevant ones.\n\n" +
-        message;
+      notices.push(
+        "Only the first 35 skills were used. Edit your profile to prioritize others.",
+      );
+    const withNotices = (text: string) => [text, ...notices].join("\n");
     result = {
-      answer: message,
+      answer: withNotices(message),
+      searchSummary: searchSummary && withNotices(searchSummary),
       jobs,
       query,
       filters,

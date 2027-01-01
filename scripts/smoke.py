@@ -36,13 +36,17 @@ with sync_playwright() as p:
   t.locator("input[type=file]").set_input_files({"name":"synthetic.pdf","mimeType":"application/pdf","buffer":doc.tobytes()})
   t.get_by_label("Message",exact=True).fill("Analyze this synthetic resume and match suitable jobs.")
   with t.expect_response("**/api/chat",timeout=50000) as upload:
-   t.get_by_role("button",name="Send",exact=True).click()
+   t.get_by_role("button",name="Find jobs",exact=True).click()
   result=upload.value.json()
   assert result["query"]==result["profile"]["role"][:65]
   t.locator('article').nth(1).wait_for(timeout=50000)
   print(t.locator('article').last.inner_text()[:650],flush=True)
   assert t.locator('a[href^="https://alumnx.com/jobs/"]').count()>0
   t.screenshot(path=".local/results.png")
+  t.locator("article").last.locator(".turnUsage summary").click()
+  assert "tokens" in t.locator(".turnUsage").last.inner_text()
+  assert "MCP search" in t.locator(".turnUsage").last.inner_text()
+  t.locator(".turnUsage summary").last.click()
   t.get_by_text("Compare jobs",exact=True).click()
   a,b2=t.get_by_label("First job"),t.get_by_label("Second job")
   assert a.input_value()=="0" and b2.input_value()=="1"

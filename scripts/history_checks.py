@@ -83,7 +83,7 @@ def quick_votes(t):
 def attachment(t):
     upload=t.locator("input[type=file]")
     upload.set_input_files({"name":"sample.pdf","mimeType":"application/pdf","buffer":b"example"})
-    assert t.get_by_role("button",name="Explore programs",exact=False).is_disabled(), "An unrelated shortcut could send an attachment"
+    assert not t.get_by_role("button",name="Explore programs",exact=False).count(), "An unrelated shortcut could send an attachment"
     upload.set_input_files({"name":"bad.txt","mimeType":"text/plain","buffer":b"invalid"})
     assert not t.locator(".attachment").count(), "A rejected replacement kept the earlier document"
     assert t.get_by_role("button",name="Send",exact=True).is_disabled()
@@ -91,6 +91,7 @@ def attachment(t):
 
 def mobile_menu(t):
     t.set_viewport_size({"width":320,"height":660})
+    send(t,"Find AI jobs")
     t.keyboard.press("Tab")
     assert t.evaluate("document.activeElement.getBoundingClientRect().x>=0"), "Keyboard focused the hidden menu"
     menu=t.get_by_role("button",name="Open menu")
@@ -114,8 +115,9 @@ def lock_while_refreshing(t):
     inflight=[]
     t.route("**/api/admin",lambda route: route.fulfill(json=[]))
     t.get_by_text("Insights",exact=True).click()
-    t.get_by_label("Admin password").fill("test-only")
     t.get_by_role("button",name="Team insights").click()
+    t.get_by_label("Admin password").fill("test-only")
+    t.get_by_role("button",name="Unlock").click()
     t.get_by_text("Lock",exact=True).wait_for()
     t.route("**/api/admin",lambda route:inflight.append(route))
     with t.expect_request("**/api/admin"):
@@ -124,7 +126,8 @@ def lock_while_refreshing(t):
     inflight.pop().fulfill(json=[])
     t.wait_for_load_state("networkidle")
     t.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
-    assert t.get_by_label("Admin password").is_visible(),"An old response reopened locked team data"
+    assert t.get_by_role("button",name="Team insights").is_visible(),"An old response reopened locked team data"
+    assert not t.get_by_label("Admin password").is_visible()
 
 if __name__=="__main__":
     failures=[]

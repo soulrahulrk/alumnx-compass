@@ -321,6 +321,31 @@ header {
   border-bottom: 1px solid var(--line);
   gap: 14px;
 }
+.firstVisit header {
+  padding-inline: clamp(18px, 4vw, 68px);
+  height: clamp(64px, 9vh, 88px);
+}
+header .brand {
+  margin: 0;
+  gap: 8px;
+  font-size: 1.65rem;
+}
+header .brand .mark {
+  width: 36px;
+  height: 36px;
+}
+.byline {
+  padding-left: 16px;
+  border-left: 1px solid #b7c6bd;
+  font-size: 0.94rem;
+}
+.firstInsights {
+  margin-left: auto;
+  color: var(--green);
+  min-height: 44px;
+  font-size: 0.91rem;
+  font-weight: 550;
+}
 .assistantName {
   gap: 14px;
 }
@@ -393,10 +418,21 @@ header {
   overflow: auto;
   overscroll-behavior: contain;
 }
+.start .stream {
+  flex: 0 1 auto;
+  margin-top: auto;
+}
+.start footer {
+  margin-bottom: auto;
+  padding-top: 0;
+}
+.start:has(.attachment) .intro {
+  border-bottom: 1px solid #becdc3;
+}
 .welcome {
   width: var(--reading);
   margin: auto;
-  padding: 32px 0 24px;
+  padding: 18px 0 20px;
 }
 .intro {
   position: relative;
@@ -426,7 +462,7 @@ h1 {
   text-wrap: pretty;
 }
 .scene {
-  width: 52%;
+  width: 48%;
   height: auto;
   align-self: flex-end;
   margin-left: -12px;
@@ -439,7 +475,7 @@ h1 {
   grid-template-columns: 28px 184px minmax(0, 1fr) 24px;
   gap: 18px;
   align-items: center;
-  min-height: 69px;
+  min-height: 66px;
   text-align: left;
   padding: 12px 14px;
   width: 100%;
@@ -476,14 +512,11 @@ h1 {
   font-size: 0.935rem;
 }
 .sampleEntry {
-  padding: 15px 12px 0;
+  padding: 13px 4px 0;
   gap: 9px;
   font-size: 0.865rem;
   color: var(--muted);
   flex-wrap: wrap;
-}
-.sampleEntry svg {
-  width: 17px;
 }
 .manualLink {
   display: inline;
@@ -558,6 +591,19 @@ footer .manualLink {
   overflow-wrap: anywhere;
   max-width: 100%;
   font-size: 0.9rem;
+}
+.attachment span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment + .composer .send:has(span) {
+  width: auto;
+  border-radius: 10px;
+  padding-inline: 14px;
+  font-size: 0.91rem;
+  font-weight: 600;
 }
 .attachment button {
   min-width: 42px;
@@ -673,8 +719,47 @@ footer [role="alert"] {
   }
 }
 @media (max-width: 560px) {
+  .firstVisit header {
+    height: 60px;
+    gap: 10px;
+  }
+  header .brand {
+    font-size: 1.31rem;
+  }
+  header .brand .mark {
+    width: 29px;
+    height: 29px;
+  }
+  .byline {
+    font-size: 0.805rem;
+    padding-left: 10px;
+  }
+  .firstInsights {
+    font-size: 0.835rem;
+    gap: 6px;
+    padding-inline: 0;
+  }
+  .firstInsights svg {
+    width: 17px;
+  }
   .welcome {
-    padding: 16px 0;
+    padding: 14px 0;
+  }
+  .attachment + .composer .send:has(span) {
+    font-size: 0.83rem;
+    padding-inline: 11px;
+  }
+  .attachment + .composer .send:has(span) svg {
+    display: none;
+  }
+  .attachment + .composer textarea {
+    font-size: 1rem;
+  }
+  .sampleEntry > span:first-child {
+    display: none;
+  }
+  .sampleEntry {
+    justify-content: center;
   }
   .intro {
     flex-direction: column-reverse;
@@ -758,7 +843,7 @@ footer [role="alert"] {
   .assistantName .mark {
     display: none;
   }
-  .sampleEntry svg {
+  .byline {
     display: none;
   }
   .grid button {
@@ -827,7 +912,7 @@ footer [role="alert"] {
   .welcome {
     padding-top: 15px;
   }
-  .brand {
+  aside .brand {
     margin-bottom: 12px;
   }
   .search {

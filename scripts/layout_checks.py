@@ -34,14 +34,16 @@ with sync_playwright() as p:
         assert page.get_by_label("Target role").evaluate("e=>e===document.activeElement")
         page.keyboard.press("Escape")
         page.get_by_role("dialog").wait_for(state="detached")
-        page.get_by_role("button", name="Open menu").click()
+        assert not page.locator(".usage, aside").count()
         page.get_by_text("Insights", exact=True).click()
+        assert page.get_by_text("No chats on this device yet").is_visible()
+        assert not page.get_by_label("Admin password").is_visible()
+        page.get_by_role("button", name="Team insights").click()
+        assert page.get_by_label("Admin password").is_visible()
         for width, height in SIZES:
             page.set_viewport_size({"width": width, "height": height})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-            assert page.locator(".table").evaluate_all(
-                "tables=>tables.every(e=>e.scrollWidth<=e.clientWidth)"
-            ), width
+            assert page.locator(".teamAccess").evaluate("e=>e.scrollWidth<=e.clientWidth"), width
         page.get_by_text("Back to chats", exact=True).click()
         page.get_by_label("Message", exact=True).wait_for()
         print("PASS dialog focus, keyboard dismissal and Insights layout")

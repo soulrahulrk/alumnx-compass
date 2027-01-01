@@ -6,12 +6,12 @@ Compass answers questions from the Alumnx overview, extracts a candidate profile
 
 ## Two-minute walkthrough
 
-To test without personal data, choose **Attach sample PDF** on the home screen, then press **Send**. The [fictional sample résumé](public/sample-resume.pdf) uses the regular parsing, extraction and job search path. You can also choose **Enter profile** to skip the file entirely.
+To test without personal data, choose **Attach sample PDF** on the home screen, then press **Find jobs**. The [fictional sample résumé](public/sample-resume.pdf) uses the regular parsing, extraction and job search path. You can also choose **Enter profile** to skip the file entirely.
 
 1. Select **Explore programs**. Open the page 7 excerpt, then the full page. Ask “Does that guarantee a job?” and “Can I pay by EMI?”.
-2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
-3. Select **Compare jobs** when two or more roles are available. Change either selection, open a fit score to review the points, and check a listing on Alumnx. Try “Remote only” or “Which skills am I missing?”. Reload to resume the conversation.
-4. Rate one response. In **Insights**, filter by chat and inspect **Needs attention** for the EMI question. Compare explicit feedback to inferred sentiment and check the cost per interaction. The usage control at the top of the chat shows conversation totals.
+2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Click the profile heading to check the extracted qualifications and skills. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
+3. The first two ranked matches appear immediately. Use **Show more jobs** to reveal the remaining listings. Select **Compare jobs** when two or more roles are available. Change either selection, expand **Fit** to review matched skills, gaps and points, and check a listing on Alumnx. Try “Remote only” or “Which skills am I missing?”. Reload to resume the conversation.
+4. Rate one response. In **Insights**, filter by chat and inspect **Needs attention** for the EMI question. Compare explicit feedback to inferred sentiment and check the cost per interaction. Open **Details** below an answer for its token usage and cost. **Usage** at the top of the chat shows conversation totals. Team analytics require **Insights → Team insights → Unlock** and the private admin password. Reviewers can use all three core features without it.
 
 ## Local setup
 
@@ -82,9 +82,11 @@ For optional Python tools install dependencies with `python -m pip install -r sc
 
 Run `python scripts/layout_checks.py http://localhost:3217` to check the welcome screen, keyboard controls and Insights at 12 desktop and mobile sizes. The fonts ship with the application. No external font request or model call is needed for this check.
 
+Run `python scripts/guide_checks.py http://localhost:3217` to test the guide’s keyword search, a contextual filter after restoring saved browser state, costs and AI sentiment for an unrated conversation. This test uses live services and creates synthetic activity.
+
 With the sample PDF, ask “Compare the first two jobs. Which should I apply to first and why?” Reload, then ask “Which skills am I missing for the first job and how can I learn them in the Accelerator?” The answer uses the last displayed listings in their original order. It maps known skill names to the weekly projects on page 6 and flags skills without a confirmed week. Suggested practice tasks are guidance. The number of postings checked counts distinct portal URLs with a title before filtering and ranking.
 
-Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadable scans, the manual profile path, feedback, reopening a saved chat and the sample PDF. This creates synthetic activity. If AI extraction times out or returns unusable data, Compass tries a basic text match from recognizable titles, skills, education and experience. It labels that result for review and skips the search when evidence is insufficient. Profiles hold up to 35 distinct skills. The user can edit the list before refreshing the results. A scanned or protected file needs a text-based copy or manual entry.
+Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadable scans, the manual profile path, feedback, reopening a saved chat and the sample PDF. It checks that the first link is visible at four sizes and that expanding the list preserves every original job URL. This creates synthetic activity. If AI extraction times out or returns unusable data, Compass tries a basic text match from recognizable titles, skills, education and experience. It labels that result for review and skips the search when evidence is insufficient. Profiles hold up to 35 distinct skills. The user can edit the list before refreshing the results. A scanned or protected file needs a text-based copy or manual entry.
 
 The conversation summary uses the most recently rated response in each chat within the selected time range. Where there is no rating it shows the most recent available AI estimate. Stage calls count recorded stage executions. Only this browser's own Insights view can reopen saved conversations. Team Insights uses anonymous chat identifiers and cannot display chat content.
 

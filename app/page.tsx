@@ -14,7 +14,6 @@ import {
   BookOpen,
   BriefcaseBusiness,
   FileText,
-  ArrowUpRight,
   Activity,
   Smile,
   Meh,
@@ -25,7 +24,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import type { Turn, Mood, Profile } from "../lib/types";
-import { CompareJobs, ProfileCard, ProfileForm, Score } from "./JobTools";
+import { CompareJobs, ProfileCard, ProfileForm, JobList } from "./JobTools";
 import { passage } from "../lib/excerpts";
 import Insights, { totals } from "./Insights";
 import { byStage } from "../lib/usage";
@@ -34,26 +33,26 @@ import Scene, { CompassMark, Contours } from "./Scene";
 import { gaps } from "../lib/gaps";
 const prompts = [
   {
-    title: "Explore programs",
-    hint: "Compare courses, fees and schedules",
-    icon: BookOpen,
-    q: "Compare the Alumnx programs, fees and placement support.",
-  },
-  {
-    title: "Review my résumé",
-    hint: "Upload a PDF or Word résumé",
+    title: "Match my résumé",
+    hint: "PDF or Word, up to 3 MB",
     icon: FileText,
     q: "",
   },
   {
-    title: "Find open jobs",
-    hint: "See current AI engineering roles",
+    title: "Find AI jobs",
+    hint: "Browse AI engineering roles",
     icon: BriefcaseBusiness,
     q: "Find AI Engineer jobs",
   },
   {
-    title: "Plan my career",
-    hint: "Learn what it takes to become an FDE",
+    title: "Explore programs",
+    hint: "Compare fees and placement support",
+    icon: BookOpen,
+    q: "Compare the Alumnx programs, fees and placement support.",
+  },
+  {
+    title: "What is an FDE?",
+    hint: "See what the role involves",
     icon: GraduationCap,
     q: "What is an FDE and how do I become one?",
   },
@@ -76,7 +75,10 @@ function Message({
   disabled: boolean;
 }) {
   const usage = totals([t]);
-  const skills = t.profile && t.jobs ? gaps(t.jobs) : [];
+  const jobs = t.jobs ?? [];
+  const hasResults = jobs.length > 0;
+  const summary = hasResults ? t.searchSummary : undefined;
+  const skills = t.profile ? gaps(jobs) : [];
   const excerpts = useMemo(
     () => t.sources.map((s) => passage(s.text, t.question, t.answer)),
     [t.sources, t.question, t.answer],
@@ -100,16 +102,41 @@ function Message({
             }
           />
         )}
-        <div className="copy">
-          {t.answer
+        <div className={summary ? "copy searchSummary" : "copy"}>
+          {(summary ?? t.answer)
             .split("**")
             .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
         </div>
-        {t.jobs && t.jobs.length >= 2 && <CompareJobs jobs={t.jobs} />}
+        {hasResults && <JobList jobs={jobs} />}
+        {latestSearch &&
+          (hasResults ||
+            !!t.filters?.length ||
+            t.issue === "portal" ||
+            t.issue === "partial") && (
+            <div className="tags jobFilters">
+              {[
+                ...(t.issue === "portal" || t.issue === "partial"
+                  ? ["Search again"]
+                  : []),
+                ...(t.filters?.length ? ["Clear filters"] : []),
+                ...(hasResults && !t.filters?.some((f) => /^remote$/i.test(f))
+                  ? ["Remote only"]
+                  : []),
+                ...(hasResults && !t.filters?.includes("fresher")
+                  ? ["Fresher only"]
+                  : []),
+              ].map((p) => (
+                <button key={p} disabled={disabled} onClick={() => send(p)}>
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+        {jobs.length >= 2 && <CompareJobs jobs={jobs} />}
         {!!skills.length && (
-          <section className="job gapList">
-            <h3>Skills to explore</h3>
-            <small>Listed in these jobs and absent from this profile</small>
+          <details className="job gapList">
+            <summary>Skills to explore</summary>
+            <small>Skills in these roles that aren’t on your profile</small>
             {skills.map((s) => (
               <p key={s.name}>
                 <b>{s.name}</b>{" "}
@@ -123,57 +150,21 @@ function Message({
             {skills.some((s) => s.week) && (
               <small>Week references from the Alumnx overview, page 6.</small>
             )}
-          </section>
-        )}
-        {t.jobs?.map((job, i) => (
-          <section className="job listing" key={job.url}>
-            <small>
-              {[job.company, job.location, job.mode, job.experience]
-                .filter(Boolean)
-                .join(" · ")}
-            </small>
-            <h3>
-              {i + 1}. {job.title}
-            </h3>
-            {job.score !== null && (
-              <>
-                <Score job={job} />
-                <small>{job.reason}</small>
-                <p>
-                  <strong>Matched</strong>{" "}
-                  {job.match.join(", ") ||
-                    (job.missing.length ? "No matches" : "Limited skill data")}
-                </p>
-                {!!job.missing.length && (
-                  <p>
-                    <strong>Not on profile</strong> {job.missing.join(", ")}
-                  </p>
-                )}
-              </>
+            {latestSearch && (
+              <div className="tags">
+                {[
+                  "Which skills am I missing?",
+                  ...(t.jobs?.[0]?.missing.length
+                    ? ["How do I learn the missing skills for job 1?"]
+                    : []),
+                ].map((p) => (
+                  <button key={p} disabled={disabled} onClick={() => send(p)}>
+                    {p}
+                  </button>
+                ))}
+              </div>
             )}
-            <a target="_blank" rel="noreferrer" href={job.url}>
-              View on Alumnx <ArrowUpRight />
-            </a>
-          </section>
-        ))}
-        {latestSearch && (!!t.jobs?.length || !!t.filters?.length) && (
-          <div className="tags">
-            {[
-              "Remote only",
-              "Fresher only",
-              ...(t.filters?.length ? ["Clear filters"] : []),
-              ...(t.profile && t.jobs?.length
-                ? ["Which skills am I missing?"]
-                : []),
-              ...(t.profile && t.jobs?.[0]?.missing.length
-                ? ["How do I learn the missing skills for job 1?"]
-                : []),
-            ].map((p) => (
-              <button key={p} disabled={disabled} onClick={() => send(p)}>
-                {p}
-              </button>
-            ))}
-          </div>
+          </details>
         )}
         {t.sources.map((s, i) => (
           <details key={s.page} className="evidence">
@@ -191,36 +182,51 @@ function Message({
             )}
           </details>
         ))}
-        <div className="reactions" role="group" aria-label="Rate this response">
-          <small>Helpful?</small>
-          {(["Happy", "Neutral", "Not happy"] as Mood[]).map((label, i) => {
-            const Icon = [Smile, Meh, Frown][i];
-            return (
-              <button
-                key={label}
-                title={label}
-                aria-label={label}
-                aria-pressed={t.feedback === label}
-                onClick={() => vote(label)}
-              >
-                <Icon />
-              </button>
-            );
-          })}
-          <time>{clock(t.time)}</time>
+        <div className="replyMeta">
+          <div
+            className="reactions"
+            role="group"
+            aria-label="Rate this response"
+          >
+            <small>Helpful?</small>
+            {(["Happy", "Neutral", "Not happy"] as Mood[]).map((label, i) => {
+              const Icon = [Smile, Meh, Frown][i];
+              return (
+                <button
+                  key={label}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={t.feedback === label}
+                  onClick={() => vote(label)}
+                >
+                  <Icon />
+                </button>
+              );
+            })}
+          </div>
+          <details className="turnUsage">
+            <summary>Details</summary>
+            {summary && (
+              <div className="searchNotes">
+                {t.answer
+                  .split("**")
+                  .map((part, i) =>
+                    i % 2 ? <strong key={i}>{part}</strong> : part,
+                  )}
+              </div>
+            )}
+            <strong>
+              {t.mode} · {usage.tokens} tokens · ${usage.cost}
+            </strong>
+            {t.stages.map((s) => (
+              <p key={s.name}>
+                {s.name} · {s.input} in / {s.output} out · {s.ms} ms{" "}
+                {s.cost !== undefined && " · $" + s.cost.toFixed(6)}
+              </p>
+            ))}
+            <small>Estimated USD using NVIDIA serverless rates.</small>
+          </details>
         </div>
-        <details className="turnUsage">
-          <summary>
-            {t.mode} · {usage.tokens} tokens · ${usage.cost}
-          </summary>
-          {t.stages.map((s) => (
-            <p key={s.name}>
-              {s.name} · {s.input} in / {s.output} out · {s.ms} ms{" "}
-              {s.cost !== undefined && " · $" + s.cost.toFixed(6)}
-            </p>
-          ))}
-          <small>Estimated USD using NVIDIA serverless rates.</small>
-        </details>
       </div>
     </article>
   );
@@ -436,6 +442,20 @@ export default function Home() {
     await saving;
     if (queue.get(turn.id) === saving) queue.delete(turn.id);
   }
+  const welcome = !turns.length && !pending;
+  const firstVisit = !threads.length;
+  const enterProfile = (
+    <button
+      className="manualLink"
+      disabled={!!pending || loadingSample}
+      onClick={() => {
+        warn("");
+        setManual(true);
+      }}
+    >
+      Enter profile
+    </button>
+  );
   if (dash)
     return (
       <Insights
@@ -449,6 +469,7 @@ export default function Home() {
     );
   return (
     <main
+      className={firstVisit ? "firstVisit" : undefined}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           show(false);
@@ -459,116 +480,135 @@ export default function Home() {
         }
       }}
     >
-      {panel && (
+      {!firstVisit && panel && (
         <button
           className="shade"
           aria-label="Close menu"
           onClick={() => toggle(false)}
         />
       )}
-      <aside className={panel ? "open" : ""}>
-        <div className="brand">
-          <CompassMark /> Compass
-        </div>
-        <button
-          className="primary"
-          disabled={!!pending || loadingSample}
-          onClick={() => open("")}
-        >
-          <Plus /> New chat
-        </button>
-        <label className="search">
-          <Search />
-          <input
-            value={query}
-            placeholder="Search chats"
-            onChange={(e) => filter(e.target.value)}
-          />
-        </label>
-        <div className="recentLabel">Recent chats</div>
-        <nav aria-label="Recent chats">
-          {!matches.length && (
-            <p role="status">
-              {query.trim()
-                ? "No chats match your search."
-                : "Your first chat will appear here."}
-            </p>
-          )}
-          {matches.map((t) => (
-            <div
-              className={t.id === active ? "thread current" : "thread"}
-              key={t.id}
-            >
-              <button
-                disabled={!!pending || loadingSample}
-                aria-current={t.id === active ? "true" : undefined}
-                title={t.turns[0].question}
-                onClick={() => open(t.id)}
-              >
-                <MessageSquare />
-                <span>{t.turns[0].question}</span>
-              </button>
-              <button
-                disabled={!!pending}
-                title="Delete chat"
-                onClick={() => {
-                  if (
-                    confirm("Remove this chat and profile from this browser?")
-                  ) {
-                    void update((old) => old.filter((x) => x.id !== t.id));
-                    if (active === t.id) open("");
-                  }
-                }}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          ))}
-        </nav>
-        {!threads.length && <Contours />}
-        <button
-          className="side"
-          onClick={() => {
-            view(true);
-            toggle(false);
-          }}
-        >
-          <ChartNoAxesCombined /> Insights <ChevronRight />
-        </button>
-        <div className="foot">
-          <ShieldCheck />{" "}
-          {temporary
-            ? "History currently in memory only"
-            : "History saved on this device"}
-        </div>
-      </aside>
-      <div className="workspace">
-        <header>
-          <button
-            className="mobile"
-            ref={menu}
-            aria-label="Open menu"
-            aria-expanded={panel}
-            onClick={() => toggle(true)}
-          >
-            <Menu />
-          </button>
-          <div className="assistantName">
-            <CompassMark />
-            <strong>Alumnx AI</strong>
-            <small>Career assistant</small>
+      {!firstVisit && (
+        <aside className={panel ? "open" : ""}>
+          <div className="brand">
+            <CompassMark /> Compass
           </div>
           <button
-            className="usage"
-            aria-expanded={info}
-            onClick={() => show(!info)}
+            className="primary"
+            disabled={!!pending || loadingSample}
+            onClick={() => open("")}
           >
-            <Activity /> {usage.tokens.toLocaleString()} tokens <ChevronDown />
+            <Plus /> New chat
           </button>
+          <label className="search">
+            <Search />
+            <input
+              value={query}
+              placeholder="Search chats"
+              onChange={(e) => filter(e.target.value)}
+            />
+          </label>
+          <div className="recentLabel">Recent chats</div>
+          <nav aria-label="Recent chats">
+            {!matches.length && (
+              <p role="status">
+                {query.trim()
+                  ? "No chats match your search."
+                  : "Your first chat will appear here."}
+              </p>
+            )}
+            {matches.map((t) => (
+              <div
+                className={t.id === active ? "thread current" : "thread"}
+                key={t.id}
+              >
+                <button
+                  disabled={!!pending || loadingSample}
+                  aria-current={t.id === active ? "true" : undefined}
+                  title={t.turns[0].question}
+                  onClick={() => open(t.id)}
+                >
+                  <MessageSquare />
+                  <span>{t.turns[0].question}</span>
+                </button>
+                <button
+                  disabled={!!pending}
+                  title="Delete chat"
+                  onClick={() => {
+                    if (
+                      confirm("Remove this chat and profile from this browser?")
+                    ) {
+                      void update((old) => old.filter((x) => x.id !== t.id));
+                      if (active === t.id) open("");
+                    }
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+          </nav>
+          {threads.length < 4 && <Contours />}
+          <button
+            className="side"
+            onClick={() => {
+              view(true);
+              toggle(false);
+            }}
+          >
+            <ChartNoAxesCombined /> Insights <ChevronRight />
+          </button>
+          <div className="foot">
+            <ShieldCheck />{" "}
+            {temporary
+              ? "History currently in memory only"
+              : "History saved on this device"}
+          </div>
+        </aside>
+      )}
+      <div className={welcome ? "workspace start" : "workspace"}>
+        <header>
+          {firstVisit ? (
+            <>
+              <div className="brand">
+                <CompassMark />
+                Compass
+              </div>
+              <small className="byline">Alumnx AI</small>
+              <button className="firstInsights" onClick={() => view(true)}>
+                <ChartNoAxesCombined /> Insights
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className="mobile"
+                ref={menu}
+                aria-label="Open menu"
+                aria-expanded={panel}
+                onClick={() => toggle(true)}
+              >
+                <Menu />
+              </button>
+              <div className="assistantName">
+                <CompassMark />
+                <strong>Alumnx AI</strong>
+                <small>Career assistant</small>
+              </div>
+              {!!turns.length && (
+                <button
+                  className="usage"
+                  aria-expanded={info}
+                  onClick={() => show(!info)}
+                >
+                  <Activity /> Usage <ChevronDown />
+                </button>
+              )}
+            </>
+          )}
         </header>
         {info && (
           <div className="popover">
-            <b>Conversation usage</b>
+            <b>Conversation usage · {usage.tokens.toLocaleString()} tokens</b>
             <p>
               {usage.input} input · {usage.output} output
             </p>
@@ -585,44 +625,48 @@ export default function Home() {
           </div>
         )}
         <div className="stream" ref={scroll} onClick={() => show(false)}>
-          {!turns.length && !pending ? (
+          {welcome ? (
             <div className="welcome">
               <div className="intro">
                 <div>
-                  <h1>Where to next?</h1>
+                  <h1>{file ? "Ready to match" : "Where to next?"}</h1>
                   <p>
-                    Ask about an Alumnx program or find a job that fits your
-                    skills.
+                    {file
+                      ? "Search with your résumé, or add a preference like “Remote only”."
+                      : "Find jobs, check your fit or compare Alumnx programs."}
                   </p>
                 </div>
                 <Scene />
               </div>
-              <div className="grid">
-                {prompts.map(({ title, hint, icon: Icon, q }) => (
-                  <button
-                    key={title}
-                    disabled={loadingSample || (!!q && !!file)}
-                    onClick={() => (q ? send(q) : upload.current?.click())}
-                  >
-                    <Icon />
-                    <b>{title}</b>
-                    <small>{hint}</small>
-                    <ArrowRight />
-                  </button>
-                ))}
-              </div>
               {!file && (
-                <div className="sampleEntry">
-                  <FileText />
-                  <span>Try a fictional résumé</span>
-                  <button
-                    className="manualLink"
-                    disabled={loadingSample}
-                    onClick={loadSample}
-                  >
-                    {loadingSample ? "Loading sample…" : "Attach sample PDF"}
-                  </button>
-                </div>
+                <>
+                  <div className="grid">
+                    {prompts.map(({ title, hint, icon: Icon, q }) => (
+                      <button
+                        key={title}
+                        disabled={loadingSample}
+                        onClick={() => (q ? send(q) : upload.current?.click())}
+                      >
+                        <Icon />
+                        <b>{title}</b>
+                        <small>{hint}</small>
+                        <ArrowRight />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="sampleEntry">
+                    <span>No résumé handy?</span>
+                    {enterProfile}
+                    <span aria-hidden="true">·</span>
+                    <button
+                      className="manualLink"
+                      disabled={loadingSample}
+                      onClick={loadSample}
+                    >
+                      {loadingSample ? "Loading sample…" : "Attach sample PDF"}
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           ) : (
@@ -675,7 +719,7 @@ export default function Home() {
           {file && (
             <div className="attachment">
               <FileText />
-              {file.name}
+              <span title={file.name}>{file.name}</span>
               <button
                 aria-label="Remove upload"
                 disabled={!!pending}
@@ -727,7 +771,11 @@ export default function Home() {
               rows={1}
               maxLength={1200}
               placeholder={
-                file ? "Send for résumé analysis…" : "Message Alumnx AI…"
+                file
+                  ? "Add a preference…"
+                  : welcome
+                    ? "Ask about jobs or programs…"
+                    : "Ask a follow-up…"
               }
               value={q}
               disabled={!!pending}
@@ -745,27 +793,35 @@ export default function Home() {
             />
             <button
               className="send"
-              aria-label="Send"
+              aria-label={file && !pending ? "Find jobs" : "Send"}
               disabled={!!pending || loadingSample || (!q.trim() && !file)}
             >
-              <ArrowUp />
+              {file && !pending ? (
+                <>
+                  <span>Find jobs</span>
+                  <ArrowRight />
+                </>
+              ) : (
+                <ArrowUp />
+              )}
             </button>
           </form>
-          <small>
-            {file
-              ? "Use your own or a fictional résumé. Text goes to NVIDIA and your profile to Alumnx Jobs."
-              : "Check cited sources and job listings."}{" "}
-            <button
-              className="manualLink"
-              disabled={!!pending}
-              onClick={() => {
-                warn("");
-                setManual(true);
-              }}
-            >
-              Enter profile
-            </button>
-          </small>
+          {file ? (
+            <small>
+              Use your own or a fictional résumé. NVIDIA receives the text and
+              Alumnx Jobs receives your profile. {enterProfile}
+            </small>
+          ) : !welcome &&
+            !turns.at(-1)?.profile &&
+            !pending &&
+            (turns.at(-1)?.query ||
+              turns.at(-1)?.mode === "Upload help" ||
+              turns.at(-1)?.mode === "Document check") ? (
+            <small>Want matches without a file? {enterProfile}</small>
+          ) : null}
+          {temporary && firstVisit && (
+            <small>History temporarily saved in memory only</small>
+          )}
         </footer>
       </div>
     </main>

@@ -417,3 +417,19 @@ tbody tr:hover {
     background: none;
   }
 }
+.signIn {
+  color: var(--green);
+  min-height: 44px;
+}
+.emptyActivity {
+  border-top: 1px solid var(--line);
+  padding: clamp(32px, 10vh, 120px) 0;
+}
+.emptyActivity h2 {
+  margin-bottom: 8px;
+  font-size: 1.3rem;
+  letter-spacing: -0.025em;
+}
+.emptyActivity .primary {
+  margin-top: 22px;
+}
