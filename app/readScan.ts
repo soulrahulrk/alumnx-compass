@@ -13,8 +13,10 @@ export async function scanPdf(
 ) {
   signal.throwIfAborted();
   GlobalWorkerOptions.workerSrc = "/ocr/pdf.worker.min.mjs";
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  signal.throwIfAborted();
   const task = getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
+    data: bytes,
     useWasm: false,
     useWorkerFetch: false,
     maxImageSize: 20_000_000,

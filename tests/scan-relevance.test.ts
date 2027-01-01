@@ -93,3 +93,8 @@ test("OCR validates input bounds and removes common contact info before extracti
   assert.ok(text.includes("Python"));
   assert.doesNotMatch(text, /@|99999/);
 });
+
+test("An OCR misread of AI Engineer is repaired without rewriting Al as a name", () => {
+  const text = readScan("Al Smith\nAl Engineer\n6 months as an Al Engineering Intern");
+  assert.equal(text, "Al Smith\nAI Engineer\n6 months as an AI Engineering Intern");
+});

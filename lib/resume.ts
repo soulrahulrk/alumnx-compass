@@ -9,7 +9,12 @@ export class ScanRequired extends Error {}
 
 export function readScan(value: unknown) {
   if (typeof value !== "string" || value.length > maxScanText) return "";
-  const text = redact(value.replace(/\0/g, "").trim());
+  // Some typefaces make the capital I in AI look like a lowercase L.
+  // Only repair the scan before role words, never a person's first name.
+  const text = redact(value.replace(/\0/g, "").trim()).replace(
+    /\bAl(?=[ -]+(?:[Ee]ngineer(?:ing|s)?|[Dd]eveloper[s]?|[Rr]esearcher|[Ss]pecialist|[Ss]cientist)\b)/g,
+    "AI",
+  );
   return text.length >= 35 ? text : "";
 }
 
