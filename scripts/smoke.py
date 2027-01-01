@@ -34,7 +34,11 @@ with sync_playwright() as p:
   t.reload(wait_until="networkidle")
   assert t.locator("article").count()==1
   t.locator("input[type=file]").set_input_files({"name":"synthetic.pdf","mimeType":"application/pdf","buffer":doc.tobytes()})
-  t.get_by_role("button",name="Send",exact=True).click()
+  t.get_by_label("Message",exact=True).fill("Analyze this synthetic resume and match suitable jobs.")
+  with t.expect_response("**/api/chat",timeout=50000) as upload:
+   t.get_by_role("button",name="Send",exact=True).click()
+  result=upload.value.json()
+  assert result["query"]==result["profile"]["role"][:65]
   t.locator('article').nth(1).wait_for(timeout=50000)
   print(t.locator('article').last.inner_text()[:650],flush=True)
   assert t.locator('a[href^="https://alumnx.com/jobs/"]').count()>0

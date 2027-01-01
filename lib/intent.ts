@@ -4,6 +4,13 @@ const location =
 const mode =
   /\b(remote|hybrid|on[ -]?site|in[ -]?office|work from home|wfh)\b/i;
 const junior = /\b(freshers?|entry[ -]?level|zero experience|no experience)\b/i;
+const jobNoun =
+  /\b(jobs?|openings?|vacancies|hiring|opportunities|positions?|listings?|roles?|internships?)\b/i;
+// A document description can start a request or follow a reference like "my".
+// Stop at connectors so "a React Developer matching my profile" keeps the role.
+const documentPhrase =
+  /(?:^|\b(?:analy[sz]e|review|scan|read|parse|check|use|using|my|this|the|an?|attached|uploaded|for|on)\s+)(?:(?!(?:based|using|matching|with|for|on|and|to|that)\b)[\w'-]+\s+)*?(?:resume|résumé|cv|profile)(?!\w)/gi;
+
 export function jobRequest(
   q: string,
   previous: string | undefined,
@@ -11,10 +18,7 @@ export function jobRequest(
   file: boolean,
   prior: string[] = [],
 ) {
-  const asks =
-    /\b(jobs?|openings?|vacancies|hiring|opportunities|positions?|listings?|roles?|internships?)\b/i.test(
-      q,
-    );
+  const asks = jobNoun.test(q);
   const knowledge =
     /\b(guarantee\w*|placement|board|course\w*|accelerator|program(?:me)?s?|hunt|promise\w*|portal|cohort|curriculum|week|classes|fees?|stipends?|refund\w*|emis?|scholarships?|founder|mentor\w*|alumni|what is|what does|what are the differences|what (?:job|role)s? (?:did|does)|which (?:job|role)s? (?:did|does))\b/i.test(
       q,
@@ -45,7 +49,21 @@ export function jobRequest(
     )
   )
     return;
-  const raw = q
+  const byProfile =
+    !!profile &&
+    (file ||
+      /\b(?:resume|cv|profile|my skills|matching jobs|best matches)\b|résumé/i.test(
+        q,
+      ));
+  // Remove descriptions like "this synthetic resume" before stripping stopwords.
+  // Keep job nouns as boundaries so a requested role survives on either side.
+  const searchText = byProfile
+    ? q
+        .split(jobNoun)
+        .map((part) => part.replace(documentPhrase, " "))
+        .join("")
+    : q;
+  const raw = searchText
     .replace(
       /\b(?:top|first)\s+\d+\b|\bon (?:the )?alumnx(?: jobs)?\b|\b(?:with )?(?:their |the )?(?:apply |application |job )?(?:links?|urls?)\b/gi,
       " ",
@@ -75,12 +93,6 @@ export function jobRequest(
     !/\b(find|show|search|instead|switch to|change to|looking for)\b/i.test(q)
   )
     return;
-  const byProfile =
-    !!profile &&
-    (file ||
-      /\b(?:resume|cv|profile|my skills|matching jobs|best matches)\b|résumé/i.test(
-        q,
-      ));
   const term = replace || (file && !asks) ? "" : raw;
   const query = (
     term ||

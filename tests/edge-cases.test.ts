@@ -85,6 +85,61 @@ const base = {
   experience: "0-2 yrs",
 };
 
+test("Résumé-only matching uses the extracted role on upload and on later requests", () => {
+  const ai = { ...profile, role: "AI Engineer" };
+  const q = "Analyze this synthetic resume and match suitable jobs.";
+  for (const file of [true, false]) {
+    assert.deepEqual(jobRequest(q, "React", ai, file, ["Pune"]), {
+      query: ai.role,
+      filters: [],
+      explicitRole: false,
+    });
+  }
+});
+
+test("A CV description is separate from job filters and a previous search", () => {
+  assert.deepEqual(
+    jobRequest(
+      "Analyse my newly updated CV and recommend suitable remote jobs in Pune.",
+      "React",
+      profile,
+      false,
+      ["Mumbai", "hybrid"],
+    ),
+    { query: profile.role, filters: ["Pune", "remote"], explicitRole: false },
+  );
+});
+
+test("A document description can start the prompt without an action verb", () => {
+  assert.deepEqual(
+    jobRequest(
+      "Synthetic résumé, please find suitable jobs.",
+      undefined,
+      profile,
+      true,
+    ),
+    { query: profile.role, filters: [], explicitRole: false },
+  );
+});
+
+test("A role before or after a described résumé takes precedence, including the word synthetic", () => {
+  for (const [q, role] of [
+    ["Find React jobs using this fictional résumé.", "React"],
+    ["Find jobs for a React Developer matching my profile", "React Developer"],
+    [
+      "Analyze this synthetic resume and find Synthetic Data Engineer jobs.",
+      "Synthetic Data Engineer",
+    ],
+    ["Find AI Engineer jobs for this profile", "AI Engineer"],
+  ]) {
+    assert.deepEqual(jobRequest(q, undefined, profile, true), {
+      query: role,
+      filters: [],
+      explicitRole: true,
+    });
+  }
+});
+
 test("Guide sample with links keeps the profile search, including with an attachment", () => {
   const q = "Show me the best matching jobs with their links.";
   for (const file of [true, false]) {
