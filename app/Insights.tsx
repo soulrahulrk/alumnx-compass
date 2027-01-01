@@ -1,6 +1,6 @@
-import { inferred, byStage } from "../lib/usage";
+import { inferred, byStage, byConversation } from "../lib/usage";
 import { useRef, useState } from "react";
-import type { Metric } from "../lib/types";
+import type { Metric, Turn } from "../lib/types";
 import { ArrowLeft, LockKeyhole, RefreshCw } from "lucide-react";
 import { reviewItems } from "../lib/review";
 export function totals(rows: Metric[]) {
@@ -37,9 +37,11 @@ function Bars({ name, values }: { name: string; values: string[] }) {
 export default function Insights({
   local,
   back,
+  reopen,
 }: {
-  local: Metric[];
+  local: Turn[];
   back: () => void;
+  reopen: (id: string) => void;
 }) {
   const [data, set] = useState<Metric[]>(),
     [key, password] = useState(""),
@@ -51,6 +53,14 @@ export default function Insights({
     (r) => !windowDays || r.time >= Date.now() - windowDays * 86400000,
   );
   const rows = selected ? all.filter((t) => t.chat === selected) : all;
+  const conversations = byConversation(rows);
+  const recoveries = rows.flatMap((row) =>
+    row.stages.filter((s) => s.recovery),
+  );
+  const labels = new Map<string, string>();
+  if (!data)
+    for (const t of local)
+      if (!labels.has(t.chat)) labels.set(t.chat, t.question);
   const items = reviewItems(rows);
   const stats = totals(rows),
     votes = rows.filter((t) => t.feedback);
@@ -213,6 +223,18 @@ export default function Insights({
         </div>
         <section className="panel review">
           <h3>Needs attention</h3>
+          {!!recoveries.length && (
+            <p>
+              Basic résumé extraction ran {recoveries.length}{" "}
+              {recoveries.length === 1 ? "time" : "times"}.{" "}
+              {recoveries.filter((s) => s.recovery === "timeout").length}{" "}
+              timeouts ·{" "}
+              {recoveries.filter((s) => s.recovery === "format").length}{" "}
+              response format errors ·{" "}
+              {recoveries.filter((s) => s.recovery === "provider").length}{" "}
+              provider issues.
+            </p>
+          )}
           <small>
             {items.length
               ? "Grouped by issue in this view. A negative rating can also count toward another issue."
@@ -236,6 +258,7 @@ export default function Insights({
               <thead>
                 <tr>
                   <th>Stage</th>
+                  <th>Calls</th>
                   <th>Input</th>
                   <th>Output</th>
                   <th>Est. USD</th>
@@ -245,6 +268,7 @@ export default function Insights({
                 {byStage(rows).map((s) => (
                   <tr key={s.name}>
                     <td>{s.name}</td>
+                    <td>{s.calls}</td>
                     <td>{s.input}</td>
                     <td>{s.output}</td>
                     <td>{s.cost?.toFixed(6) ?? "—"}</td>
@@ -277,6 +301,66 @@ export default function Insights({
             })}
           </section>
         </div>
+        {!!conversations.length && (
+          <section className="panel table chatSummary">
+            <h3>Sentiment by conversation</h3>
+            <small>
+              Each chat uses its latest rated response in this view. If none was
+              rated, it uses the latest AI estimate.
+            </small>
+            <div className="tags">
+              {(["Happy", "Neutral", "Not happy", null] as const).map((m) => (
+                <span key={m ?? "none"}>
+                  {m ?? "No signal"} ·{" "}
+                  {conversations.filter((c) => c.sentiment === m).length}
+                </span>
+              ))}
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    "Conversation",
+                    "Sentiment",
+                    "Source",
+                    "Responses",
+                    "Tokens",
+                    "Est. USD",
+                    "Last active",
+                  ].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {conversations.map((c) => (
+                  <tr key={c.chat}>
+                    <td>
+                      {data ? (
+                        <button onClick={() => pick(c.chat)}>
+                          Chat {c.chat.slice(0, 8)}
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => reopen(c.chat)}
+                          title="Open saved conversation"
+                        >
+                          <span>{labels.get(c.chat)}</span> ↗
+                        </button>
+                      )}
+                    </td>
+                    <td>{c.sentiment ?? "—"}</td>
+                    <td>{c.source}</td>
+                    <td>{c.responses}</td>
+                    <td>{c.tokens}</td>
+                    <td>{c.cost.toFixed(6)}</td>
+                    <td>{new Date(c.latest).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
         <section className="panel table">
           <h3>Conversation activity</h3>
           <p>

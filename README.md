@@ -6,6 +6,8 @@ Compass answers questions from the Alumnx overview, extracts a candidate profile
 
 ## Two-minute walkthrough
 
+To test without personal data, choose **Attach sample PDF** on the home screen, then press **Send**. The [fictional sample résumé](public/sample-resume.pdf) uses the regular parsing, extraction and job search path. You can also choose **Enter profile** to skip the file entirely.
+
 1. Select **Explore programs**. Open the page 7 excerpt, then the full page. Ask “Does that guarantee a job?” and “Can I pay by EMI?”.
 2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
 3. Select **Compare jobs** when two or more roles are available. Change either selection, open a fit score to review the points, and check a listing on Alumnx. Try “Remote only” or “Which skills am I missing?”. Reload to resume the conversation.
@@ -77,6 +79,10 @@ For optional Python tools install dependencies with `python -m pip install -r sc
 
 
 ### Additional acceptance checks
+
+Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadable scans, the manual profile path, feedback, reopening a saved chat and the sample PDF. This creates synthetic activity. If AI extraction times out or returns unusable data, Compass tries a basic text match from recognizable titles, skills, education and experience. It labels that result for review and skips the search when evidence is insufficient. Profiles hold up to 35 distinct skills. The user can edit the list before refreshing the results. A scanned or protected file needs a text-based copy or manual entry.
+
+The conversation summary uses the most recently rated response in each chat within the selected time range. Where there is no rating it shows the most recent available AI estimate. Stage calls count recorded stage executions. Only this browser's own Insights view can reopen saved conversations. Team Insights uses anonymous chat identifiers and cannot display chat content.
 
 Run `node --env-file=.env.local --import tsx scripts/live.ts http://localhost:3217` against your own server running on port 3217. This test uses a fictional profile, exercises Word parsing and filters, and checks the protected metrics endpoint with your local admin password. Only target a server you control. Run `npm start -- -p 3217` after the production build.
 

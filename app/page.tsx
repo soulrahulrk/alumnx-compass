@@ -24,7 +24,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import type { Turn, Mood, Profile } from "../lib/types";
-import { CompareJobs, ProfileCard, Score } from "./JobTools";
+import { CompareJobs, ProfileCard, ProfileForm, Score } from "./JobTools";
 import { passage } from "../lib/excerpts";
 import Insights, { totals } from "./Insights";
 import { byStage } from "../lib/usage";
@@ -226,6 +226,12 @@ export default function Home() {
     [dash, view] = useState(false),
     [file, attach] = useState<File>();
   const [info, show] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(false);
+  const [manual, setManual] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (manual) dialog.current?.showModal();
+  }, [manual]);
   const votes = useRef(new Map<string, Promise<void>>());
   const upload = useRef<HTMLInputElement>(null),
     composer = useRef<HTMLTextAreaElement>(null),
@@ -245,6 +251,30 @@ export default function Home() {
     (t) => t.category === "Résumé" && t.profile,
   )?.id;
   const latestSearch = turns.findLast((t) => t.query);
+  async function loadSample() {
+    setLoadingSample(true);
+    warn("");
+    try {
+      const response = await fetch("/sample-resume.pdf", {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (
+        !response.ok ||
+        !response.headers.get("content-type")?.includes("application/pdf")
+      )
+        throw Error();
+      const blob = await response.blob();
+      attach(
+        (current) =>
+          current ??
+          new File([blob], "sample-resume.pdf", { type: "application/pdf" }),
+      );
+    } catch {
+      warn("Couldn’t load the sample. Attach a résumé or enter your profile.");
+    } finally {
+      setLoadingSample(false);
+    }
+  }
   useEffect(() => {
     if (!pending && returnFocus.current) {
       returnFocus.current = false;
@@ -268,16 +298,17 @@ export default function Home() {
     show(false);
   }
   async function send(question: string, updated?: Profile) {
-    if (pending || (updated && file) || (!question.trim() && !file)) return;
+    if (pending || loadingSample || (!question.trim() && !file)) return;
     if (/api\.alumnx\.com\/mcp\/|nvapi-[\w-]{12,}/i.test(question)) {
       warn("Remove private keys or MCP links before sending.");
       return;
     }
     const id = active || crypto.randomUUID();
     const form = new FormData();
-    const label = file
-      ? "Résumé review" + (question ? " · " + question : "")
-      : question.trim();
+    const label =
+      file && !updated
+        ? "Résumé review" + (question ? " · " + question : "")
+        : question.trim();
     const context = (t: Turn) =>
       "User: " +
       t.question +
@@ -320,7 +351,7 @@ export default function Home() {
         filters: updated ? undefined : latestSearch?.filters,
       }),
     );
-    if (file) form.set("file", file);
+    if (file && !updated) form.set("file", file);
     returnFocus.current =
       !updated && !window.matchMedia("(pointer: coarse)").matches;
     wait(label);
@@ -344,6 +375,7 @@ export default function Home() {
           "This chat was deleted in another tab. Start a new chat to continue.",
         );
       attach(undefined);
+      setManual(false);
     } catch (e) {
       warn(
         e instanceof SyntaxError
@@ -399,6 +431,10 @@ export default function Home() {
     return (
       <Insights
         local={threads.flatMap((t) => t.turns)}
+        reopen={(id) => {
+          open(id);
+          view(false);
+        }}
         back={() => view(false)}
       />
     );
@@ -427,7 +463,7 @@ export default function Home() {
         </div>
         <button
           className="primary"
-          disabled={!!pending}
+          disabled={!!pending || loadingSample}
           onClick={() => open("")}
         >
           <Plus /> New chat
@@ -454,7 +490,10 @@ export default function Home() {
               className={t.id === active ? "thread current" : "thread"}
               key={t.id}
             >
-              <button disabled={!!pending} onClick={() => open(t.id)}>
+              <button
+                disabled={!!pending || loadingSample}
+                onClick={() => open(t.id)}
+              >
                 <MessageSquare />
                 <span>{t.turns[0].question}</span>
               </button>
@@ -550,7 +589,7 @@ export default function Home() {
                 {prompts.map(({ title, hint, icon: Icon, q }) => (
                   <button
                     key={title}
-                    disabled={!!q && !!file}
+                    disabled={loadingSample || (!!q && !!file)}
                     onClick={() => (q ? send(q) : upload.current?.click())}
                   >
                     <span>
@@ -564,6 +603,19 @@ export default function Home() {
                   </button>
                 ))}
               </div>
+              {!file && (
+                <div className="sampleEntry">
+                  <FileText />
+                  Try it with fictional data
+                  <button
+                    className="manualLink"
+                    disabled={loadingSample}
+                    onClick={loadSample}
+                  >
+                    {loadingSample ? "Loading sample…" : "Attach sample PDF"}
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="messages">
@@ -592,7 +644,25 @@ export default function Home() {
           )}
         </div>
         <footer>
-          {error && <p role="alert">{error}</p>}
+          {error && !manual && <p role="alert">{error}</p>}
+          {manual && (
+            <dialog
+              className="manual"
+              ref={dialog}
+              aria-label="Enter profile"
+              onCancel={(e) => {
+                if (pending) e.preventDefault();
+                else setManual(false);
+              }}
+            >
+              <ProfileForm
+                disabled={!!pending}
+                cancel={() => setManual(false)}
+                save={(p) => send("Entered profile · find job matches", p)}
+                serverError={error}
+              />
+            </dialog>
+          )}
           {file && (
             <div className="attachment">
               <FileText />
@@ -667,7 +737,7 @@ export default function Home() {
             <button
               className="send"
               aria-label="Send"
-              disabled={!!pending || (!q.trim() && !file)}
+              disabled={!!pending || loadingSample || (!q.trim() && !file)}
             >
               <ArrowUp />
             </button>
@@ -675,7 +745,17 @@ export default function Home() {
           <small>
             {file
               ? "Use your own or a fictional résumé. Text goes to NVIDIA and your profile to Alumnx Jobs."
-              : "AI can make mistakes. Check cited sources and job listings."}
+              : "Check cited sources and job listings."}{" "}
+            <button
+              className="manualLink"
+              disabled={!!pending}
+              onClick={() => {
+                warn("");
+                setManual(true);
+              }}
+            >
+              Enter profile
+            </button>
           </small>
         </footer>
       </div>

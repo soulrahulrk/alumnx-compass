@@ -76,8 +76,13 @@ export async function POST(req: Request) {
   if (file instanceof File) {
     const text = await readResume(file).catch(() => "");
     if (!text)
-      return error(
-        "I couldn’t read this résumé. Use a text-based PDF, DOC or DOCX under 3 MB.",
+      return Response.json(
+        {
+          manual: true,
+          error:
+            "I couldn’t read the text in this file. For a scan or locked PDF, enter your profile below or use a text-based PDF, DOC or DOCX under 3 MB.",
+        },
+        { status: 400 },
       );
     stages.push({
       name: "Document parsing",
@@ -85,17 +90,11 @@ export async function POST(req: Request) {
       output: 0,
       ms: Date.now() - time,
     });
-    try {
-      const extracted = await analyze(text, stages);
-      if (extracted) profile = extracted;
-      else unrelatedFile = true;
-    } catch {
-      return error(
-        "Résumé analysis is unavailable. Please retry shortly.",
-        503,
-      );
-    }
+    const extracted = await analyze(text, stages);
+    if (extracted) profile = extracted;
+    else unrelatedFile = true;
   }
+  const basic = stages.some((s) => s.recovery);
   const intent =
     revised && profile
       ? { query: profile.role, filters: [], explicitRole: false }
@@ -113,8 +112,9 @@ export async function POST(req: Request) {
   if (unrelatedFile) {
     category = "Upload help";
     result = {
-      answer:
-        "I couldn’t identify a résumé in that file. I skipped the job search. Try a document with your skills, education and project or work experience.",
+      answer: basic
+        ? "I couldn’t identify a reliable profile from this file. Choose Enter profile below to find matches without uploading another document."
+        : "I couldn’t identify a résumé in that file. I skipped the job search. Try a document with your skills, education and project or work experience.",
       mode: "Document check",
       sources: [],
       gap: false,
@@ -221,6 +221,14 @@ export async function POST(req: Request) {
       output: 0,
       ms: Date.now() - begin,
     });
+    if (basic)
+      message =
+        "I used basic text matching because AI extraction didn’t finish. Check the suggested role and skills with Edit profile.\n\n" +
+        message;
+    if (stages.some((s) => s.limited))
+      message =
+        "Your profile shows the first 35 distinct skills. Use Edit profile to prioritize the most relevant ones.\n\n" +
+        message;
     result = {
       answer: message,
       jobs,
@@ -229,7 +237,7 @@ export async function POST(req: Request) {
       sources: [],
       mood: await inferred,
       gap: false,
-      mode: "Alumnx Jobs",
+      mode: basic ? "Basic résumé match" : "Alumnx Jobs",
     };
   } else {
     result = await answer(redact(q), history, profile, stages);

@@ -13,20 +13,13 @@ export function ProfileCard({
   disabled: boolean;
 }) {
   const [editing, toggle] = useState(false);
-  const [error, warn] = useState("");
   if (!edit || !editing)
     return (
       <section className="job">
         <div className="profileHeading">
           <small>Résumé profile</small>
           {edit && (
-            <button
-              disabled={disabled}
-              onClick={() => {
-                warn("");
-                toggle(true);
-              }}
-            >
+            <button disabled={disabled} onClick={() => toggle(true)}>
               <PencilLine /> Edit profile
             </button>
           )}
@@ -42,8 +35,33 @@ export function ProfileCard({
       </section>
     );
   return (
+    <ProfileForm
+      profile={profile}
+      disabled={disabled}
+      save={edit}
+      cancel={() => toggle(false)}
+    />
+  );
+}
+
+export function ProfileForm({
+  profile,
+  disabled,
+  save,
+  cancel,
+  serverError,
+}: {
+  profile?: Profile;
+  disabled: boolean;
+  save: (profile: Profile) => void;
+  cancel: () => void;
+  serverError?: string;
+}) {
+  const [error, warn] = useState("");
+  return (
     <form
       className="job editProfile"
+      onInput={() => warn("")}
       onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
@@ -56,10 +74,16 @@ export function ProfileCard({
         });
         if ("error" in result) return warn(result.error);
         warn("");
-        edit(result.profile);
+        save(result.profile);
       }}
     >
-      <h3>Edit profile</h3>
+      <h3>{profile ? "Edit profile" : "Find jobs without a résumé"}</h3>
+      {!profile && (
+        <p>
+          Enter your target role and skills. Compass will search Alumnx Jobs
+          using these details only.
+        </p>
+      )}
       <label>
         Target role
         <input
@@ -67,7 +91,8 @@ export function ProfileCard({
           autoFocus
           name="role"
           maxLength={65}
-          defaultValue={profile.role}
+          placeholder="AI Engineer"
+          defaultValue={profile?.role}
         />
       </label>
       <label>
@@ -75,7 +100,8 @@ export function ProfileCard({
         <input
           name="education"
           maxLength={300}
-          defaultValue={profile.education}
+          placeholder="B.Tech, 2026"
+          defaultValue={profile?.education}
         />
       </label>
       <label>
@@ -84,7 +110,8 @@ export function ProfileCard({
           name="experience"
           rows={2}
           maxLength={300}
-          defaultValue={profile.experience}
+          placeholder="6 months as a software intern"
+          defaultValue={profile?.experience}
         />
       </label>
       <label>
@@ -93,19 +120,27 @@ export function ProfileCard({
           name="skills"
           rows={3}
           maxLength={1800}
-          defaultValue={profile.skills.join(", ")}
+          placeholder="Python, SQL, FastAPI"
+          defaultValue={profile?.skills.join(", ")}
         />
       </label>
       <small>
-        Leave out names and contact details. Refresh sends this profile to
-        Alumnx Jobs, clears filters and keeps earlier results in this chat.
+        Leave out names and contact details.{" "}
+        {profile
+          ? "Refresh sends this profile to Alumnx Jobs, clears filters and keeps earlier results in this chat."
+          : "Your profile stays in this browser and is sent to Alumnx Jobs. Any attached file will be skipped."}
       </small>
-      {error && <p role="alert">{error}</p>}
+      {(error || serverError) && <p role="alert">{error || serverError}</p>}
       <div className="tags">
         <button type="submit" disabled={disabled}>
-          <RefreshCw /> Refresh matches
+          <RefreshCw />{" "}
+          {profile
+            ? "Refresh matches"
+            : disabled
+              ? "Finding jobs…"
+              : "Find matches"}
         </button>
-        <button type="button" onClick={() => toggle(false)}>
+        <button type="button" disabled={disabled} onClick={cancel}>
           Cancel
         </button>
       </div>

@@ -95,7 +95,7 @@ function uniqueSkills(names: string[]) {
 }
 // Reserve longer names first. A standalone mention elsewhere in the listing
 // can still count independently, for example "React and React Native".
-function inferSkills(text: string, extra: string[]) {
+export function inferSkills(text: string, extra: string[]) {
   const candidates = Array.from(
     new Set([
       ...skills,

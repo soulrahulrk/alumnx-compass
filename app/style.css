@@ -386,8 +386,22 @@ footer > small {
   gap: 8px;
   overflow-wrap: anywhere;
 }
-footer p {
+footer [role="alert"] {
   color: #ac4527;
+}
+.sampleEntry {
+  margin: 15px auto 0;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  color: #53736c;
+}
+.sampleEntry svg {
+  width: 16px;
+  height: 16px;
 }
 .messages {
   padding: 26px 0;
@@ -551,6 +565,22 @@ select {
 }
 .table {
   overflow: auto;
+}
+.chatSummary {
+  margin-bottom: 18px;
+  max-height: 460px;
+}
+.chatSummary .tags {
+  margin: 12px 0;
+}
+.chatSummary button {
+  color: #096b58;
+  padding: 5px 0;
+}
+.chatSummary button span {
+  max-width: min(225px, 52vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 table {
   border-collapse: collapse;
@@ -767,6 +797,31 @@ th {
 .editProfile {
   display: grid;
   gap: 10px;
+}
+.manualLink {
+  display: inline;
+  padding: 2px 4px;
+  color: #096b58;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.manual {
+  padding: 0;
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  border: 0;
+  border-radius: 18px;
+  color: inherit;
+  box-shadow: 0 16px 60px #082c2933;
+}
+.manual::backdrop {
+  background: #092e2b80;
+}
+.manual .job.editProfile {
+  margin: 0;
+  border: 0;
+  padding: 22px;
 }
 .editProfile label {
   font-weight: 600;
