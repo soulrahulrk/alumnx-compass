@@ -12,6 +12,81 @@
   --error: #9c3d23;
   --reading: min(810px, calc(100% - 96px));
 }
+footer > #resume-notice {
+  display: block;
+  line-height: 1.48;
+  margin: 9px auto 0;
+  max-width: 770px;
+  color: #4f635a;
+  text-wrap: balance;
+  font-size: 13px;
+}
+#resume-notice .manualLink {
+  padding: 0 1px;
+  min-height: 0;
+  line-height: inherit;
+  margin: 0 0 0 2px;
+}
+.saveReceipt {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.saveReceipt {
+  margin: 5px 0 10px;
+}
+.savedCopies {
+  margin: 0 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  padding: 0 16px;
+  overflow-wrap: anywhere;
+}
+.savedCopies > summary,
+.copyActions,
+.copyActions a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--green);
+  font-weight: 600;
+  min-height: 46px;
+}
+.savedCopies > summary svg:last-child {
+  margin-left: auto;
+}
+.savedCopies[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.savedCopies[open] {
+  padding-bottom: 14px;
+}
+.savedCopies > p,
+.savedCopies [role="status"] {
+  font-size: 0.86rem;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.savedCopy {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  max-width: 810px;
+}
+.savedCopy > summary {
+  font-weight: 600;
+}
+.copyActions {
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  gap: 0 16px;
+}
+.copyActions button {
+  color: var(--error);
+}
+.copyActions svg {
+  width: 16px;
+}
 * {
   box-sizing: border-box;
   scrollbar-color: #b4c3b9 transparent;

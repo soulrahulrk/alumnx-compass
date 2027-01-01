@@ -28,7 +28,7 @@ with sync_playwright() as p:
             "name": "scan.pdf", "mimeType": "application/pdf", "buffer": payload
         })
         with tab.expect_response("**/api/chat") as read:
-            tab.get_by_role("button", name="Find jobs", exact=True).click()
+            tab.get_by_role("button", name="Share & match", exact=True).click()
         assert read.value.status == 202 and read.value.json()["scan"]
         tab.locator('footer [role=alert]').wait_for(timeout=70000)
         tab.get_by_role("button", name="Enter profile").click()
@@ -76,7 +76,7 @@ with sync_playwright() as p:
         assert "sample-resume.pdf" in tab.locator(".attachment").inner_text()
         assert not tab.locator("article").count()
         with tab.expect_response("**/api/chat", timeout=55000) as sample:
-            tab.get_by_role("button", name="Find jobs", exact=True).click()
+            tab.get_by_role("button", name="Share & match", exact=True).click()
         result = sample.value.json()
         assert sample.value.ok and result["jobs"] and result["profile"]["skills"]
         assert "Python" in result["profile"]["skills"]

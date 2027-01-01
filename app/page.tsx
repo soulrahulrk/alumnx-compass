@@ -108,6 +108,15 @@ function Message({
             .split("**")
             .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
         </div>
+        {t.cloudSave && (
+          <small className="saveReceipt" role="status">
+            {t.cloudSave === "saved"
+              ? "Résumé shared for 7 days. Manage in Insights → Saved résumés."
+              : t.cloudSave === "skipped"
+                ? "No cloud copy saved. Saving requires cookies and a readable résumé."
+                : "Cloud save unconfirmed. Check Insights → Saved résumés before retrying."}
+          </small>
+        )}
         {hasResults && <JobList jobs={jobs} />}
         {latestSearch &&
           (hasResults ||
@@ -243,6 +252,7 @@ export default function Home() {
     [file, attach] = useState<File>();
   const [info, show] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
+
   const [manual, setManual] = useState(false);
   const [scanProgress, setScanProgress] = useState("");
   const scanController = useRef<AbortController | null>(null);
@@ -316,7 +326,8 @@ export default function Home() {
     warn("");
     show(false);
   }
-  async function send(question: string, updated?: Profile) {
+  async function send(question: string, updated?: Profile, share = false) {
+    if (file && !updated && !share) return;
     if (pending || loadingSample || (!question.trim() && !file)) return;
     if (/api\.alumnx\.com\/mcp\/|nvapi-[\w-]{12,}/i.test(question)) {
       warn("Remove private keys or MCP links before sending.");
@@ -380,7 +391,22 @@ export default function Home() {
     warn("");
     if (!updated) type("");
     try {
-      const submit = () => fetch("/api/chat", { method: "POST", body: form });
+      const wantsSave = !!file && !updated && share;
+      const ready =
+        wantsSave &&
+        (await fetch("/api/saves", {
+          method: "POST",
+          headers: { "x-compass-save": "1" },
+          signal: AbortSignal.timeout(5000),
+        })
+          .then((r) => r.ok)
+          .catch(() => false));
+      const submit = () =>
+        fetch("/api/chat", {
+          method: "POST",
+          body: form,
+          headers: ready ? { "x-compass-save": "1" } : undefined,
+        });
       let res = await submit();
       let data = await res.json();
       if (res.status === 202 && data.scan === true && file && !updated) {
@@ -397,6 +423,7 @@ export default function Home() {
           controller.signal.throwIfAborted();
           form.delete("file");
           form.delete("canScan");
+          if (ready) form.set("scanOriginal", file);
           form.set("scanText", text);
         } catch {
           throw Error(
@@ -413,6 +440,7 @@ export default function Home() {
         data = await res.json();
       }
       if (!res.ok) throw Error(data.error || "Please retry.");
+      if (wantsSave && !ready) data.cloudSave = "unconfirmed";
       const saved = await update((old) => {
         const current = old.find((t) => t.id === id)?.turns;
         if (active && !current) return old;
@@ -788,7 +816,7 @@ export default function Home() {
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
-              send(q);
+              send(q, undefined, !!file);
             }}
           >
             <input
@@ -839,18 +867,23 @@ export default function Home() {
                   !e.nativeEvent.isComposing
                 ) {
                   e.preventDefault();
-                  send(q);
+                  if (file)
+                    e.currentTarget.form
+                      ?.querySelector<HTMLButtonElement>(".send")
+                      ?.focus();
+                  else send(q);
                 }
               }}
             />
             <button
               className="send"
-              aria-label={file && !pending ? "Find jobs" : "Send"}
+              aria-label={file && !pending ? "Share & match" : "Send"}
+              aria-describedby={file ? "resume-notice" : undefined}
               disabled={!!pending || loadingSample || (!q.trim() && !file)}
             >
               {file && !pending ? (
                 <>
-                  <span>Find jobs</span>
+                  <span>Share &amp; match</span>
                   <ArrowRight />
                 </>
               ) : (
@@ -859,11 +892,14 @@ export default function Home() {
             </button>
           </form>
           {file ? (
-            <small>
+            <small id="resume-notice">
               Use your own or a fictional résumé.{" "}
               {file.name.toLowerCase().endsWith(".pdf") &&
                 "English scans up to 3 pages. "}
-              NVIDIA receives the text and Alumnx Jobs receives your profile.{" "}
+              NVIDIA gets the text and Alumnx Jobs gets your profile.{" "}
+              <strong>
+                Our team saves the file for 7 days to test matching.
+              </strong>{" "}
               {enterProfile}
             </small>
           ) : !welcome &&

@@ -20,6 +20,7 @@ import {
 import { price } from "../../../lib/usage";
 import { issueFor, topicFor } from "../../../lib/review";
 import { validateEdits } from "../../../lib/profile";
+import { archive } from "../../../lib/saves";
 export const maxDuration = 60;
 const input = z.object({
   chat: z.uuid(),
@@ -175,7 +176,7 @@ export async function POST(req: Request) {
       mode: "Upload help",
       mood: await sentiment(redact(q), stages),
       answer:
-        "Use the paperclip to attach your own or a fictional résumé (PDF, DOCX or DOC up to 3 MB), then press Find jobs. I can also read clear English scans of up to 3 PDF pages.",
+        "Use the paperclip to attach your own or a fictional résumé (PDF, DOCX or DOC up to 3 MB), then press Share & match. I can also read clear English scans of up to 3 PDF pages.",
       sources: [],
       gap: false,
     };
@@ -311,8 +312,26 @@ export async function POST(req: Request) {
       ),
     );
   } else await save(metric);
+  let cloudSave: "saved" | "unconfirmed" | "skipped" | undefined;
+  if (attachment && req.headers.get("x-compass-save") === "1") {
+    const original = scan === null ? file : data?.get("scanOriginal");
+    cloudSave = "skipped";
+    if (
+      !unrelatedFile &&
+      profile &&
+      original instanceof File &&
+      category === "Résumé"
+    ) {
+      try {
+        const saved = await archive(original, scan !== null);
+        if (saved) cloudSave = "saved";
+      } catch {
+        cloudSave = "unconfirmed";
+      }
+    }
+  }
   return Response.json(
-    { ...metric, ...result, profile },
+    { ...metric, ...result, profile, cloudSave },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

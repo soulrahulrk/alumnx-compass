@@ -40,7 +40,7 @@ with sync_playwright() as p:
 
         def submit(pages):
             t.locator("input[type=file]").set_input_files(scan(pages))
-            t.get_by_role("button", name="Find jobs", exact=True).click()
+            t.get_by_role("button", name="Share & match", exact=True).click()
             t.wait_for_selector("article, footer [role=alert]")
 
         submit(
@@ -64,7 +64,7 @@ with sync_playwright() as p:
             and replies[0].json()["scan"]
             and replies[1].ok
         )
-        assert b"filename=" not in replies[1].request.post_data_buffer
+        assert b"scanOriginal" in replies[1].request.post_data_buffer
         data = replies[1].json()
         assert data["category"] == "Résumé" and data["jobs"]
         assert {"python", "sql"}.issubset({s.lower() for s in data["profile"]["skills"]})
@@ -90,7 +90,7 @@ with sync_playwright() as p:
         t.locator("input[type=file]").set_input_files(
             scan(["Fictional AI Engineer with Python and SQL experience."])
         )
-        t.get_by_role("button", name="Find jobs", exact=True).click()
+        t.get_by_role("button", name="Share & match", exact=True).click()
         t.get_by_role("button", name="Cancel scan").click()
         assert "cancelled" in t.locator("footer [role=alert]").inner_text()
         assert len(replies) == 4 and replies[-1].status == 202
