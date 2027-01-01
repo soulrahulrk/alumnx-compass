@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import type { Metric, Turn } from "../lib/types";
 import { ArrowLeft, ArrowUpRight, LockKeyhole, RefreshCw } from "lucide-react";
 import { reviewItems } from "../lib/review";
-import SavedCopies from "./SavedCopies";
 export function totals(rows: Metric[]) {
   const input = rows.flatMap((r) => r.stages).reduce((n, s) => n + s.input, 0);
   const output = rows
@@ -159,7 +158,6 @@ export default function Insights({
             <small role="status">{note}</small>
           </div>
         </div>
-        {!data && <SavedCopies />}
         {!local.length && !data ? (
           <section className="emptyActivity">
             <h2>No chats on this device yet</h2>
