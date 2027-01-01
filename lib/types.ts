@@ -40,7 +40,6 @@ export type Metric = {
 };
 export type Reply = Metric & {
   answer: string;
-  saved?: boolean;
   sources: { page: number; text: string }[];
   profile?: Profile;
   jobs?: Job[];

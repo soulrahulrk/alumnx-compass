@@ -81,7 +81,7 @@ export default function Insights({
         <h1>Insights</h1>
         <p>
           {data
-            ? "Team activity · latest 100 responses"
+            ? "Team activity · latest 100 responses · new entries may take a few seconds"
             : "Your activity · this browser"}
         </p>
         <form

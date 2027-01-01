@@ -53,7 +53,13 @@ export async function save(metric: Metric) {
   });
 }
 export async function vote(time: number, id: string, feedback: Mood) {
-  const metric = await read(path(time, id));
+  let metric = await read(path(time, id));
+  // A fast click can arrive during the originating request's background save.
+  for (const delay of [250, 650, 1200]) {
+    if (metric || !cloud()) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    metric = await read(path(time, id));
+  }
   if (!metric) return false;
   await save({ ...metric, feedback });
   return true;

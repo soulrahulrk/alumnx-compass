@@ -294,10 +294,6 @@ export default function Home() {
     try {
       const res = await fetch("/api/chat", { method: "POST", body: form });
       const data = await res.json();
-      if (data.saved === false)
-        warn(
-          "Team analytics are unavailable. This conversation stays on this device.",
-        );
       if (!res.ok) throw Error(data.error || "Please retry.");
       setThreads((old) => {
         const current = old.find((t) => t.id === id)?.turns ?? turns;

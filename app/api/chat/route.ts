@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { answer, profileSchema, redact, sentiment } from "../../../lib/ai";
 import { analyze, readResume } from "../../../lib/resume";
 import { search } from "../../../lib/jobs";
@@ -187,11 +188,17 @@ export async function POST(req: Request) {
     mood: result.mood,
     mode: result.mode,
   };
-  const saved = await save(metric)
-    .then(() => true)
-    .catch(() => false);
+  // Send the user's answer as soon as it is available. The runtime keeps the
+  // write alive after the response, and the local dashboard is immediate.
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    after(
+      save(metric).catch(() =>
+        console.warn("Team event could not be persisted"),
+      ),
+    );
+  } else await save(metric);
   return Response.json(
-    { ...metric, ...result, profile, saved },
+    { ...metric, ...result, profile },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

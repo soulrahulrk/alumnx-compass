@@ -73,6 +73,22 @@ export async function answer(
 ) {
   const start = Date.now();
   const fact = verified(q);
+  const greeting =
+    /^(hi|hey|hello|good (morning|afternoon|evening))[!. ,]*$/i.test(q);
+  const thanks =
+    /^(thank you|thanks|great|perfect|awesome)([.! ,]+(that['’]s exactly what i needed|that helped|this helped|so much|i am happy|very helpful|for your help))*[!. ,]*$/i.test(
+      q,
+    );
+  if (greeting || thanks)
+    return {
+      answer: greeting
+        ? "Hi! I can compare Alumnx programs, check course details or find jobs. Attach a résumé for personalized matches."
+        : "You’re welcome! You can come back to this chat whenever you have another question.",
+      sources: [],
+      mood: await sentiment(history.slice(-1500) + "\nUser: " + q, stages),
+      gap: false,
+      mode: "Conversation",
+    };
   if (
     /^(i am |i['’]m )?(very |really )?(not happy|unhappy|disappointed|this is very disappointing|that was wrong|that was unhelpful|that did not help)[.!, ]*(this is very disappointing[.!]*)?$/i.test(
       q,

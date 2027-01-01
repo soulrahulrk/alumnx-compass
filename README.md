@@ -71,3 +71,4 @@ Run `node --env-file=.env.local --import tsx scripts/live.ts http://localhost:32
 ### Known limitations
 
 Recent history and the start of the conversation are sent on long chats. Search covers the returned candidate pool (up to 25 listings per tool) and supports a finite location vocabulary. The dashboard shows response-stage costs at the configured model rates, excluding unreported usage from interrupted requests. Analytics include test activity. A printed score measures observed overlap, not a calibrated outcome. No feature posts jobs or applies on the user's behalf.
+Team analytics writes run in the background after the chat reply. A fast rating retries briefly if the event has not yet become available. The local dashboard updates immediately. Failed team writes can leave a gap in team reporting.
