@@ -22,23 +22,23 @@ b{color:#12725e}em{font:700 10px Arial;letter-spacing:1px;color:#217560;display:
 footer{border-top:1px solid #b1cec3;padding-top:13px;margin-top:20px;color:#506a66;font-size:12px}
 </style><main>
 <header><span>COMPASS &nbsp; / &nbsp; ALUMNX AI LABS</span><span>FDE TALENT HUNT &nbsp; • &nbsp; 2027</span></header>
-<h1>One assistant, three decision paths</h1>
-<p>How a user’s message becomes a cited answer or a ranked list of live job openings.</p>
-<section><h2>01 &nbsp; Chat in the browser</h2>Next.js sends the question, recent context and optional résumé to a server route over HTTPS. This browser keeps chat history and the extracted profile between visits.</section>
+<h1>Compass · How the assistant works</h1>
+<p>One chat for course questions, résumé review and job discovery.</p>
+<section><h2>01 &nbsp; Chat in the browser</h2>Next.js and TypeScript send the question, recent context and optional résumé to a server route over HTTPS. This browser keeps chat history and the extracted profile between visits.</section>
 <div class="arrow">↓</div>
-<section class="dark"><h2>02 &nbsp; Agent orchestrator on Vercel</h2>Validate the request and file size. Apply a per-instance request limit. Route by attachment, intent and prior job search. Only server code can invoke the two permitted MCP tools.</section>
+<section class="dark"><h2>02 &nbsp; Agent orchestrator on Vercel</h2>Validate the request and file size. Apply a per-instance request limit. Route by attachment, intent and prior job search. Server tools<br><b style="color:#9fe8cf">search_jobs_by_keyword &nbsp; • &nbsp; search_jobs_by_resume</b></section>
 <div class="join">│</div><div class="line"></div>
 <div class="row">
-<section><em>A &nbsp; / &nbsp; PROGRAM QUESTION</em><h2>Find evidence</h2>Look up verified facts or retrieve four relevant pages from the Alumnx overview. NVIDIA Nemotron produces an answer with page references. Flag missing evidence and offer a support contact.</section>
-<section><em>B &nbsp; / &nbsp; RÉSUMÉ UPLOAD</em><h2>Build a profile</h2>Parse PDF, DOC or DOCX in memory. Strip common contact details. Nemotron extracts skills, education, experience and a target role. Pass the profile to the search path.<br><br><b>Continues to C →</b></section>
-<section><em>C &nbsp; / &nbsp; JOB REQUEST</em><h2>Search Alumnx Jobs</h2>Use keyword search and, when relevant, résumé search through MCP. Keep portal links, remove duplicates and filter results. Score skill evidence, title overlap and experience fit.</section>
+<section><em>A &nbsp; / &nbsp; KNOWLEDGE</em><h2>Find evidence</h2>Use verified facts or retrieve 2–3 page excerpts from the Alumnx overview. NVIDIA Nemotron 3.5 Lightning drafts a cited reply. If evidence is missing, flag the gap and offer a contact.</section>
+<section><em>B &nbsp; / &nbsp; RÉSUMÉ UPLOAD</em><h2>Build a profile</h2>Parse PDF with unpdf, DOCX with fflate or DOC with word-extractor in memory. Strip common contact details. Nemotron extracts skills, education, experience and a target role. Pass the profile to the search path.<br><br><b>Profile → C</b></section>
+<section><em>C &nbsp; / &nbsp; JOB REQUEST</em><h2>Search Alumnx Jobs</h2>Call the read-only keyword and résumé tools via MCP. Merge duplicates, filter by location, work mode and seniority, and rank by skill, title and experience fit. Keep the portal URLs.</section>
 </div>
 <div class="line reverse"></div><div class="join">│</div>
-<section class="mint"><h2>03 &nbsp; Assemble the response</h2>Return an answer with expandable evidence or job cards with match reasons and skill gaps. Record input and output tokens by model stage, estimated USD cost and elapsed time.</section>
+<section class="mint"><h2>03 &nbsp; Assemble the response</h2>Return an answer with source pages or job cards with match reasons and skill gaps. Record tokens and estimated USD cost per stage, answer and conversation.</section>
 <div class="arrow">↓</div>
 <div class="split">
 <section><h2>04 &nbsp; Collect feedback</h2>The user can select Happy, Neutral or Not happy. Nemotron estimates sentiment from context separately. A missing vote remains missing.</section>
-<section><h2>05 &nbsp; Review insights</h2>Private Vercel Blob stores event metrics without chat text or résumés. The dashboard separates user votes from inferred sentiment and shows conversation costs.</section>
+<section><h2>05 &nbsp; Review insights</h2>Private Vercel Blob stores event metrics without chat text or résumés. Insights separates human votes from inferred sentiment and shows cost, trends and chat activity.</section>
 </div>
-<footer>Operational boundaries &nbsp; · &nbsp; No job posting. No file archive. Server-only credentials. Team metrics require an admin password. The app shows a limited offline guide if model access fails.</footer>
+<footer>Operational boundaries &nbsp; · &nbsp; Server-only credentials. No job posting. No file archive. Team metrics require an admin password.</footer>
 </main></html>

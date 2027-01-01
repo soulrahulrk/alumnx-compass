@@ -1,5 +1,11 @@
 export type Mood = "Happy" | "Neutral" | "Not happy";
-export type Stage = { name: string; input: number; output: number; ms: number };
+export type Stage = {
+  name: string;
+  input: number;
+  output: number;
+  ms: number;
+  cost?: number;
+};
 export type Profile = {
   skills: string[];
   education: string;
@@ -7,6 +13,9 @@ export type Profile = {
   role: string;
 };
 export type Job = {
+  experience?: string;
+  mode?: string;
+  reason?: string;
   title: string;
   company: string;
   url: string;
@@ -20,7 +29,7 @@ export type Metric = {
   chat: string;
   time: number;
   category: string;
-  mood: Mood;
+  mood: Mood | null;
   feedback?: Mood;
   stages: Stage[];
   cost: number | null;
@@ -31,10 +40,12 @@ export type Metric = {
 };
 export type Reply = Metric & {
   answer: string;
+  saved?: boolean;
   sources: { page: number; text: string }[];
   profile?: Profile;
   jobs?: Job[];
   query?: string;
+  filters?: string[];
 };
 export type Turn = Reply & { question: string };
 export type Thread = { id: string; turns: Turn[] };

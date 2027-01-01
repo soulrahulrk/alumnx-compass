@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import type { Thread, Turn, Mood } from "../lib/types";
 import Insights, { totals } from "./Insights";
+import { byStage } from "../lib/usage";
+import { compact, restore } from "../lib/history";
 import Scene from "./Scene";
 import { gaps } from "../lib/gaps";
 const prompts = [
@@ -112,7 +114,9 @@ function Message({
         {t.jobs?.map((job, i) => (
           <section className="job" key={job.url}>
             <small>
-              {[job.company, job.location].filter(Boolean).join(" · ")}
+              {[job.company, job.location, job.mode, job.experience]
+                .filter(Boolean)
+                .join(" · ")}
             </small>
             <h3>
               {i + 1}. {job.title}
@@ -120,6 +124,7 @@ function Message({
             {job.score !== null && (
               <>
                 <b>Fit score · {job.score}/100</b>
+                <small>{job.reason}</small>
                 <p>Matched · {job.match.join(", ") || "Limited skill data"}</p>
                 {!!job.missing.length && (
                   <p>Not on profile · {job.missing.join(", ")}</p>
@@ -131,11 +136,12 @@ function Message({
             </a>
           </section>
         ))}
-        {!!t.jobs?.length && (
+        {(!!t.jobs?.length || !!t.filters?.length) && (
           <div className="tags">
             {[
               "Remote only",
               "Fresher only",
+              ...(t.filters?.length ? ["Clear filters"] : []),
               ...(t.profile ? ["Which skills am I missing?"] : []),
             ].map((p) => (
               <button key={p} onClick={() => send(p)}>
@@ -151,6 +157,7 @@ function Message({
           </details>
         ))}
         <div className="reactions">
+          <small>Helpful?</small>
           {(["Happy", "Neutral", "Not happy"] as Mood[]).map((label, i) => {
             const Icon = [Smile, Meh, Frown][i];
             return (
@@ -173,7 +180,8 @@ function Message({
           </summary>
           {t.stages.map((s) => (
             <p key={s.name}>
-              {s.name} · {s.input} in / {s.output} out · {s.ms} ms
+              {s.name} · {s.input} in / {s.output} out · {s.ms} ms{" "}
+              {s.cost !== undefined && " · $" + s.cost.toFixed(6)}
             </p>
           ))}
           <small>Estimated USD using NVIDIA serverless rates.</small>
@@ -200,7 +208,7 @@ export default function Home() {
     usage = totals(turns);
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      const saved = restore(localStorage.getItem(key));
       if (Array.isArray(saved)) {
         setThreads(saved);
         setActive(saved[0]?.id || "");
@@ -211,7 +219,7 @@ export default function Home() {
   useEffect(() => {
     if (ready)
       try {
-        localStorage.setItem(key, JSON.stringify(threads));
+        localStorage.setItem(key, compact(threads));
       } catch {
         warn("Browser storage full. Delete an old chat to keep saving.");
       }
@@ -233,6 +241,10 @@ export default function Home() {
   }
   async function send(question: string) {
     if (pending || (!question.trim() && !file)) return;
+    if (/api\.alumnx\.com\/mcp\/|nvapi-[\w-]{12,}/i.test(question)) {
+      warn("Remove private keys or MCP links before sending.");
+      return;
+    }
     const id = active || crypto.randomUUID();
     const form = new FormData();
     const label = file
@@ -250,6 +262,9 @@ export default function Home() {
             i + 1,
             j.title,
             j.company,
+            j.experience,
+            j.location,
+            j.mode,
             "matched",
             ...j.match,
             "missing",
@@ -269,6 +284,7 @@ export default function Home() {
             : history,
         profile: turns.at(-1)?.profile,
         previous: turns.findLast((t) => t.query)?.query,
+        filters: turns.findLast((t) => t.query)?.filters,
       }),
     );
     if (file) form.set("file", file);
@@ -278,9 +294,18 @@ export default function Home() {
     try {
       const res = await fetch("/api/chat", { method: "POST", body: form });
       const data = await res.json();
+      if (data.saved === false)
+        warn(
+          "Team analytics are unavailable. This conversation stays on this device.",
+        );
       if (!res.ok) throw Error(data.error || "Please retry.");
-      const next = { id, turns: [...turns, { ...data, question: label }] };
-      setThreads((old) => [next, ...old.filter((t) => t.id !== id)]);
+      setThreads((old) => {
+        const current = old.find((t) => t.id === id)?.turns ?? turns;
+        return [
+          { id, turns: [...current, { ...data, question: label }] },
+          ...old.filter((t) => t.id !== id),
+        ];
+      });
       setActive(id);
       attach(undefined);
     } catch (e) {
@@ -301,7 +326,8 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: turn.id, time: turn.time, feedback }),
       });
-      if (!response.ok || !(await response.json()).saved) throw Error();
+      if (!response.ok || !(await response.json()).saved)
+        warn("Your rating is saved on this device only.");
       setThreads((old) =>
         old.map((t) =>
           t.id !== turn.chat
@@ -359,7 +385,9 @@ export default function Home() {
           {threads
             .filter((t) =>
               t.turns.some((m) =>
-                m.question.toLowerCase().includes(query.toLowerCase()),
+                (m.question + " " + m.answer)
+                  .toLowerCase()
+                  .includes(query.toLowerCase()),
               ),
             )
             .map((t) => (
@@ -419,7 +447,11 @@ export default function Home() {
               <i /> Career assistant
             </small>
           </div>
-          <button className="usage" onClick={() => show(!info)}>
+          <button
+            className="usage"
+            aria-expanded={info}
+            onClick={() => show(!info)}
+          >
             <Activity /> {usage.tokens.toLocaleString()} tokens
           </button>
         </header>
@@ -430,10 +462,18 @@ export default function Home() {
               {usage.input} input · {usage.output} output
             </p>
             <p>Estimated cost · ${usage.cost}</p>
+            {byStage(turns).map((s) => (
+              <p className="mini" key={s.name}>
+                {s.name}
+                <br />
+                {s.input} in · {s.output} out{" "}
+                {s.cost !== undefined && " · $" + s.cost.toFixed(6)}
+              </p>
+            ))}{" "}
             <small>Chat {active.slice(0, 8) || "not started"}</small>
           </div>
         )}
-        <div className="stream" ref={scroll}>
+        <div className="stream" ref={scroll} onClick={() => show(false)}>
           {!turns.length && !pending ? (
             <div className="welcome">
               <Scene />

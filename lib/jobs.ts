@@ -65,9 +65,10 @@ const has = (s: string, w: string) =>
 export function rank(
   rows: Record<string, unknown>[],
   profile?: Profile,
-  filter = "",
+  filter: string | string[] = "",
 ): Job[] {
-  const seen = new Set<string>();
+  const filters = Array.isArray(filter) ? filter : filter ? [filter] : [];
+  const combined = new Map<string, Record<string, unknown>>();
   const result: Job[] = [];
   for (const r of rows) {
     const url = String(
@@ -80,10 +81,24 @@ export function rank(
         r.apply_url ||
         "",
     );
-    if (!/^https:\/\/alumnx\.com\/jobs\/[\w-]+$/.test(url) || seen.has(url))
-      continue;
-    seen.add(url);
-    const title = String(r.title || r.job_title || r.jobTitle || r.position);
+    if (!/^https:\/\/alumnx\.com\/jobs\/[\w-]+$/.test(url)) continue;
+    const existing = combined.get(url);
+    if (!existing) combined.set(url, r);
+    else
+      combined.set(url, {
+        ...existing,
+        company: existing.company || r.company,
+        location: existing.location || r.location,
+        description: [existing.description, r.description]
+          .filter(Boolean)
+          .join("\n"),
+      });
+  }
+  for (const [url, r] of combined) {
+    const title = String(
+      r.title || r.job_title || r.jobTitle || r.position || "",
+    ).trim();
+    if (!title) continue;
     const location = String(r.location || r.job_location || "");
     const company = String(r.company_name || r.company || r.companyName || "");
     const body = [
@@ -94,35 +109,87 @@ export function rank(
       r.requirements,
       r.experience,
     ].join(" ");
+    const experience = String(
+      r.experience || body.match(/Experience:\s*([^|\n]+)/i)?.[1] || "",
+    ).trim();
+    const mode = String(
+      r.mode || body.match(/Mode:\s*([^|\n]+)/i)?.[1] || "",
+    ).trim();
+    const juniorRole =
+      /\bfreshers?\b|trainee|intern(ship)?\b|experience:\s*0/i.test(body);
     if (
-      filter &&
-      !(filter.toLowerCase() === "fresher"
-        ? /fresher|trainee|intern\b|experience:\s*0/i.test(body)
-        : has(location + " " + body, filter))
+      !filters.every((f) => {
+        if (f === "fresher") return juniorRole;
+        if (f === "onsite") return /office|on[ -]?site/i.test(mode);
+        if (/delhi|noida|gurugram|gurgaon/i.test(f) && /ncr/i.test(f))
+          return /delhi|noida|gurugram|gurgaon|faridabad|ghaziabad/i.test(
+            location,
+          );
+        if (/gurugram|gurgaon/i.test(f))
+          return /gurugram|gurgaon/i.test(location);
+        if (/bengaluru|bangalore/i.test(f))
+          return /bangalore|bengaluru/i.test(location);
+        return has(location + " " + mode, f);
+      })
     )
       continue;
-    const match = profile?.skills.filter((s) => has(body, s)) || [];
+
     const listed = body
       .match(/Skills:\s*([^|\n]+)/i)?.[1]
       .split(",")
       .map((v) => v.trim())
       .filter(Boolean);
-    const missing = (listed || skills.filter((s) => has(body, s))).filter(
-      (s) => !profile?.skills.some((v) => has(v, s) || has(s, v)),
-    );
+    const names = (items: string[]) =>
+      Array.from(
+        new Map(
+          items.map((s) => [
+            s
+              .trim()
+              .toLowerCase()
+              .replace(/^llms$/, "llm"),
+            s.trim(),
+          ]),
+        ).values(),
+      ).filter(Boolean);
+    const required = names(listed || skills.filter((s) => has(body, s)));
+    const matched = (s: string) =>
+      profile?.skills.some((v) => has(v, s) || has(s, v));
+    const match = profile
+      ? names([
+          ...required.filter(matched),
+          ...profile.skills.filter((s) => !listed && has(body, s)),
+        ])
+      : [];
+    const missing = profile ? required.filter((s) => !matched(s)) : [];
     const role =
       profile?.role.split(/\s+/).filter((w) => has(title, w)).length || 0;
     const years = Number(
       body.match(/(\d+)(?:\s*-\s*\d+)?\+?\s*(?:years|yrs)/i)?.[1] || 0,
     );
-    const junior =
-      /fresher|student|intern|entry|no (work|professional)|0 years|unknown|project/i.test(
-        profile?.experience || "",
-      ) && !/[3-9]\+? years/i.test(profile?.experience || "");
     const senior =
       years >= 3 ||
-      /senior|lead\b|manager|architect|principal|staff engineer/i.test(title);
-    const entry = /fresher|intern|trainee|experience:\s*0/i.test(body);
+      /\bsenior\b|\bsr\.?\s|lead\b|manager|architect|principal|staff engineer/i.test(
+        title,
+      );
+    const candidateYears = Number(
+      profile?.experience.match(/\b(\d+)\+?\s*(?:years|yrs)\b/i)?.[1] ?? NaN,
+    );
+    const junior = Number.isFinite(candidateYears)
+      ? candidateYears < 2
+      : /fresher|student|intern|entry|no (work|professional)|academic project/i.test(
+          profile?.experience || "",
+        );
+    const incompatible =
+      (junior && senior) ||
+      (Number.isFinite(candidateYears) && years > candidateYears + 1);
+    const reason = incompatible
+      ? "Experience requirement may exceed the profile"
+      : junior && juniorRole
+        ? "Entry-level evidence in the listing"
+        : !listed
+          ? "Limited skill details from the portal"
+          : "Scored from listed skills and role";
+    if (filters.includes("fresher") && senior) continue;
     const score = profile
       ? Math.max(
           0,
@@ -130,18 +197,32 @@ export function rank(
             (35 * match.length) / Math.max(1, match.length + missing.length) +
               Math.min(25, match.length * 8.5) +
               Math.min(20, role * 10) +
-              (junior ? (senior ? -45 : entry ? 20 : 0) : 10),
+              (incompatible ? -45 : junior ? (juniorRole ? 20 : 0) : 10),
           ),
         )
       : null;
-    result.push({ url, title, location, company, match, missing, score });
+    result.push({
+      url,
+      title,
+      location,
+      company,
+      match,
+      missing,
+      score,
+      experience,
+      mode,
+      reason,
+    });
   }
-  return result.sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 6);
+  return result
+    .filter((j) => j.score === null || j.score > 0)
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .slice(0, 6);
 }
 export async function search(
   keyword: string,
   profile?: Profile,
-  filter = "",
+  filter: string | string[] = "",
   explicitRole = false,
 ) {
   const { client, tools } = await connect();
@@ -167,7 +248,8 @@ export async function search(
           { timeout: 10000 },
         );
         if (result.isError) throw Error("portal unavailable");
-        return objects(result.structuredContent ?? result.content);
+        const rows = objects(result.structuredContent);
+        return rows.length ? rows : objects(result.content);
       });
     const settled = await Promise.allSettled(calls);
     const rows = settled.flatMap((s) =>

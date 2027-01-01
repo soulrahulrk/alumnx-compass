@@ -19,9 +19,9 @@ export function gaps(jobs: Job[]) {
   >();
   for (const job of jobs)
     for (const name of new Set(job.missing)) {
-      const key = name.toLowerCase();
+      const key = name.toLowerCase().replace(/^llms$/, "llm");
       counts.set(key, {
-        name,
+        name: key === "llm" ? "LLMs" : key === "rag" ? "RAG" : name,
         count: (counts.get(key)?.count || 0) + 1,
         week: weeks[key],
       });

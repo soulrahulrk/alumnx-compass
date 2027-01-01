@@ -4,12 +4,15 @@ import { analyze, readResume } from "../../../lib/resume";
 import { search } from "../../../lib/jobs";
 import { blocked, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
+import { jobRequest } from "../../../lib/intent";
+import { price } from "../../../lib/usage";
 export const maxDuration = 60;
 const input = z.object({
   chat: z.uuid(),
   q: z.string().trim().max(1200),
   history: z.string().max(7000),
   profile: profileSchema.optional(),
+  filters: z.array(z.string().max(32)).max(3).default([]),
   previous: z.string().max(100).optional(),
 });
 const error = (message: string, status = 400) =>
@@ -31,10 +34,19 @@ export async function POST(req: Request) {
     return error("Please shorten your message or start a new conversation.");
   const { chat, q, previous } = parsed.data;
   let { profile, history } = parsed.data;
+  if (profile)
+    profile = {
+      role: redact(profile.role),
+      education: redact(profile.education),
+      experience: redact(profile.experience),
+      skills: profile.skills.map(redact),
+    };
   history = redact(history);
   const file = data?.get("file");
+  if (file !== null && file !== undefined && !(file instanceof File))
+    return error("Invalid attachment.");
   if (!q && !file) return error("Enter a message.");
-  let category = /price|cost|fee|gst|plan/i.test(q)
+  let category = /price|cost|\bfees?\b|gst|plans?\b|refund|\bemi/i.test(q)
     ? "Pricing"
     : /course|accelerator|program|week|placement/i.test(q)
       ? "Programs"
@@ -42,10 +54,21 @@ export async function POST(req: Request) {
         ? "Talent hunt"
         : /career|fde|skill/i.test(q)
           ? "Careers"
-          : "General";
+          : /alumni|story|stories|graduate/i.test(q)
+            ? "Alumni"
+            : /founder|ceo|vijender|contact|email|office|company/i.test(q)
+              ? "Company"
+              : "General";
   let result: Pick<
     Reply,
-    "answer" | "sources" | "mood" | "gap" | "mode" | "jobs" | "query"
+    | "answer"
+    | "sources"
+    | "mood"
+    | "gap"
+    | "mode"
+    | "jobs"
+    | "query"
+    | "filters"
   >;
   if (file instanceof File) {
     const text = await readResume(file).catch(() => "");
@@ -68,46 +91,32 @@ export async function POST(req: Request) {
       );
     }
   }
-  const refine =
-    previous &&
-    /\b(remote|hybrid|onsite|fresher[s]?|only|instead|similar|in \w+)\b/i.test(
-      q,
-    ) &&
-    !/\b(course|program|accelerator|placement|plan|mentor)\b/i.test(q);
-  const jobsIntent =
-    /\b(jobs?|openings?|vacancies|hiring|opportunities|positions?)\b/i.test(
-      q,
-    ) &&
-    !/\b(guarantee\w*|placement|board|course|accelerator|program|hunt|promise\w*|support|portal)\b/i.test(
-      q,
-    );
-  const discuss =
-    previous &&
-    /\b(compare|why|explain|second|first|third|skills?|gap|difference)\b/i.test(
-      q,
-    );
-  if (file || ((jobsIntent || refine) && !discuss)) {
+  const intent = jobRequest(
+    redact(q),
+    previous ? redact(previous) : undefined,
+    profile,
+    file instanceof File,
+    parsed.data.filters,
+  );
+  if (
+    !file &&
+    !profile &&
+    /\b(resume|cv)\b|résumé/i.test(q) &&
+    /review|upload|match|analy[sz]e|attached|check|based on/i.test(q)
+  ) {
+    category = "Résumé";
+    result = {
+      mode: "Upload help",
+      mood: await sentiment(redact(q), stages),
+      answer:
+        "Use the paperclip next to the message box to attach your own or a fictional résumé. Choose a text-based PDF, DOCX or DOC up to 3 MB, then press Send. I’ll extract your profile and look for matching roles on Alumnx Jobs.",
+      sources: [],
+      gap: false,
+    };
+  } else if (intent) {
     category = file ? "Résumé" : "Job search";
-    const filter =
-      q
-        .match(
-          /\b(remote|hybrid|onsite|freshers?|hyderabad|delhi|pune|mumbai|noida|bengaluru|bangalore|chennai|gurugram|chandigarh)\b/i,
-        )?.[0]
-        ?.replace(/freshers/i, "fresher") || "";
-    const term = redact(q)
-      .replace(
-        /\b(please|show|me|find|search|for|i|want|jobs?|openings?|vacancies|hiring|opportunities|positions?|remote|hybrid|freshers?|only|my|resume|résumé|matching|in|near|based|on|relevant|some|any|available|the|a|an|as|roles?|suitable|best|match|profile|to|can|you|recommend|similar|instead|which|are|that|skills|fit|give|with|looking|like|more|now)\b/gi,
-        " ",
-      )
-      .replace(filter, "")
-      .replace(/[^a-z0-9+#. ]/gi, "")
-      .trim()
-      .replace(/\s+/g, " ");
-    const query =
-      (file
-        ? profile?.role
-        : term || previous || profile?.role || filter || "AI Engineer"
-      )?.slice(0, 65) || "AI Engineer";
+    const { query, filters, explicitRole } = intent;
+    const filter = filters.join(" · ");
     let jobs: Job[] = [];
     let message = "";
     const begin = Date.now();
@@ -118,24 +127,25 @@ export async function POST(req: Request) {
       stages,
     );
     try {
-      jobs = await search(
-        query,
-        profile,
-        /bangalore/i.test(filter) ? "Bengaluru" : filter,
-        !!profile && !file && query !== profile.role,
-      );
+      jobs = await search(query, profile, filters, explicitRole);
       message = jobs.length
         ? "I found " +
           jobs.length +
           " " +
-          (profile ? "ranked matches" : "openings") +
+          (profile
+            ? jobs.length === 1
+              ? "ranked match"
+              : "ranked matches"
+            : jobs.length === 1
+              ? "opening"
+              : "openings") +
           " on Alumnx Jobs" +
           (filter ? " for " + filter : "") +
           ". " +
           (profile
             ? "Scores reflect listed skill and role overlap, with a penalty for senior roles for freshers."
             : "Upload a résumé to rank these against your skills.")
-        : "No matches found for " +
+        : "No matching listings in the returned results for " +
           query +
           " " +
           filter +
@@ -154,6 +164,7 @@ export async function POST(req: Request) {
       answer: message,
       jobs,
       query,
+      filters,
       sources: [],
       mood: await inferred,
       gap: false,
@@ -162,14 +173,7 @@ export async function POST(req: Request) {
   } else {
     result = await answer(redact(q), history, profile, stages);
   }
-  const cost =
-    stages.reduce(
-      (n, s) =>
-        n +
-        s.input * Number(process.env.INPUT_USD_PER_MILLION || 0.05) +
-        s.output * Number(process.env.OUTPUT_USD_PER_MILLION || 0.16),
-      0,
-    ) / 1e6;
+  const cost = price(stages);
   const metric: Metric = {
     id: crypto.randomUUID(),
     chat,
@@ -183,6 +187,11 @@ export async function POST(req: Request) {
     mood: result.mood,
     mode: result.mode,
   };
-  await save(metric).catch(() => console.warn("Analytics write unavailable"));
-  return Response.json({ ...metric, ...result, profile });
+  const saved = await save(metric)
+    .then(() => true)
+    .catch(() => false);
+  return Response.json(
+    { ...metric, ...result, profile, saved },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

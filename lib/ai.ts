@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Stage, Profile } from "./types";
-import { retrieve, source, fallback } from "./knowledge";
+import { evidence, source, fallback } from "./knowledge";
 import { verified } from "./facts";
 export const profileSchema = z.object({
   skills: z.array(z.string().max(50)).max(35),
@@ -11,7 +11,7 @@ export const profileSchema = z.object({
 const mood = z.enum(["Happy", "Neutral", "Not happy"]);
 export function redact(text: string) {
   return text.replace(
-    /[\w.+-]+@[\w.-]+|https?:\/\/\S+|(?:\+?\d[\d ()-]{8,}\d)/gi,
+    /nvapi-[\w-]{12,}|[\w.+-]+@[\w.-]+|https?:\/\/\S+|(?:\+?\d[\d ()-]{8,}\d)/gi,
     "[removed]",
   );
 }
@@ -73,6 +73,20 @@ export async function answer(
 ) {
   const start = Date.now();
   const fact = verified(q);
+  if (
+    /^(i am |i['’]m )?(very |really )?(not happy|unhappy|disappointed|this is very disappointing|that was wrong|that was unhelpful|that did not help)[.!, ]*(this is very disappointing[.!]*)?$/i.test(
+      q,
+    )
+  ) {
+    return {
+      answer:
+        "Sorry that didn’t help. What did I miss? I can check a program detail against the overview or narrow the job search.",
+      sources: [],
+      mood: await sentiment(history.slice(-1500) + "\nUser: " + q, stages),
+      gap: false,
+      mode: "Feedback",
+    };
+  }
   if (fact) {
     stages.push({
       name: "Verified lookup",
@@ -90,7 +104,7 @@ export async function answer(
       mood: await sentiment(history.slice(-1500) + "\nUser: " + q, stages),
     };
   }
-  const pages = retrieve(q, history);
+  const pages = evidence(q, history);
   stages.push({
     name: "Page retrieval",
     input: 0,
@@ -123,19 +137,35 @@ export async function answer(
         ids.add(page.page);
     }
     const sources = out.gap ? [] : [...ids].map(source);
-    if (
-      !out.gap &&
-      !sources.length &&
-      /₹|alumnx offers|guarantee/i.test(out.answer)
-    )
-      throw Error("No source");
+    const personal =
+      /\b(my|me|i am|i'm|remember|previous|last|first|second|third|these|those|profile|role|jobs|missing)\b/i.test(
+        q,
+      ) && Boolean(profile || history);
+    const social =
+      /^(hi|hello|hey|thanks|thank you|ok|great|bye|good morning)[!. ]*$/i.test(
+        q,
+      );
+    const unsupportedNumber = (
+      out.answer.match(/\b20\d{2}\b|₹[\d,]*\d/g) || []
+    ).some(
+      (v) =>
+        !sources.some((s) =>
+          s.text.replaceAll(",", "").includes(v.replaceAll(",", "")),
+        ),
+    );
+    const gap =
+      out.gap ||
+      (!sources.length && !personal && !social) ||
+      (!personal && unsupportedNumber);
     return {
-      answer: out.answer,
-      sources,
+      answer: gap
+        ? "I couldn’t verify that in the Alumnx overview. For a confirmed answer, contact support@alumnx.com."
+        : out.answer,
+      sources: gap ? [] : sources,
       mood:
         out.mood ??
         (await sentiment(history.slice(-1500) + "\nUser: " + q, stages)),
-      gap: out.gap,
+      gap,
       mode: "Nemotron",
     };
   } catch {
@@ -143,7 +173,7 @@ export async function answer(
     return {
       answer: message,
       sources: ids.map(source),
-      mood: "Neutral" as const,
+      mood: null,
       gap: !ids.length,
       mode: "Offline guide",
     };
@@ -161,6 +191,6 @@ export async function sentiment(history: string, stages: Stage[]) {
       )
     ).mood;
   } catch {
-    return "Neutral" as const;
+    return null;
   }
 }

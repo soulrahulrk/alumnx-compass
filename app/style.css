@@ -667,3 +667,101 @@ th {
     margin-top: 16px;
   }
 }
+
+.mini {
+  font-size: 13px;
+  border-top: 1px solid #dfeae6;
+  margin-top: 8px;
+  padding-top: 6px;
+  color: #42655c;
+}
+.popover {
+  max-height: 70dvh;
+  overflow: auto;
+}
+.insights select {
+  margin: 0 8px 8px 0;
+}
+.summary {
+  padding: 14px 20px;
+  border-left: 4px solid #087969;
+  background: #e0f4ec;
+  border-radius: 4px 12px 12px 4px;
+}
+.summary p {
+  font-size: 14px;
+}
+.detailsGrid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.detailsGrid td,
+.detailsGrid th {
+  font-size: 13px;
+  padding: 10px 6px;
+}
+.detailsGrid .bar i {
+  background: #178873;
+}
+.detailsGrid .bar b {
+  font-size: 12px;
+}
+.stats .panel {
+  border-top: 3px solid #a8d9cb;
+}
+.charts h3,
+.detailsGrid h3 {
+  font-size: 16px;
+}
+.job {
+  border-left: 3px solid #71b8a4;
+}
+.job h3 {
+  line-height: 1.4;
+}
+.job a {
+  padding: 6px 11px;
+  margin: 6px 0 0;
+  background: #ebf7f2;
+  border-radius: 9px;
+}
+.job a:hover {
+  background: #ccefe0;
+}
+.reactions {
+  flex-wrap: wrap;
+}
+.reactions button {
+  padding: 7px;
+}
+.copy {
+  line-height: 1.6;
+}
+@media (max-width: 900px) {
+  .detailsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .wrap {
+    width: 92%;
+  }
+  .panel {
+    padding: 12px;
+  }
+  .panel strong {
+    font-size: 17px;
+  }
+  .detailsGrid .bar b {
+    font-size: 11px;
+  }
+  .job {
+    padding: 12px;
+  }
+  .insights input {
+    min-width: 0;
+    width: 100%;
+  }
+}

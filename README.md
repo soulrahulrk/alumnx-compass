@@ -1,6 +1,6 @@
 # Compass · Alumnx career assistant
 
-[Try the live application](https://alumnx-compass-two.vercel.app) · [One-page architecture](docs/architecture.pdf) · [Evaluation run](docs/evaluation.txt)
+[Try the live application](https://alumnx-compass-two.vercel.app) · [Agent flowchart](docs/Compass-Architecture.png) · [Evaluation run](docs/evaluation.txt)
 
 Compass answers questions from the Alumnx overview, extracts a candidate profile from a résumé, and ranks real opportunities retrieved through Alumnx Jobs MCP. Open **Insights** for the activity of the current browser. No sign-in is required to test the main flow.
 
@@ -8,7 +8,7 @@ Compass answers questions from the Alumnx overview, extracts a candidate profile
 
 1. Select **Explore programs**. Open the referenced pages, then ask “Does that guarantee a job?” and “Can I pay by EMI?”.
 2. Upload your own or a fictional text-based PDF, DOCX or DOC under 3 MB. Review extracted evidence, match reasons and the skills mapped to Accelerator weeks. Visit a job using the portal link.
-3. Ask “Remote only” or “Which skills am I missing?”. Reload to resume the conversation. The top-right usage control shows conversation totals. Open an answer's usage row to see individual stages.
+3. Ask “Remote only” or “Which skills am I missing?”. Reload to resume the conversation. The top-right usage control shows conversation totals. Open an answer’s usage row to see individual stages. Filter Insights by period and conversation for daily usage, stage costs and feedback coverage.
 4. Rate one response. Open **Insights** and filter by chat. Compare explicit feedback to inferred sentiment and inspect the cost per interaction.
 
 ## Local setup
@@ -39,11 +39,11 @@ Open http://localhost:3000. For production use `npm run build` followed by `npm 
 ## Design decisions
 
 - **One Next.js service** keeps credentials and tool execution server-side. The router limits access to two read-only functions. The model never selects arbitrary endpoints. Only links returned by the portal under its job path appear on cards.
-- **Small, auditable knowledge index.** The supplied overview's content pages 2–17 are indexed by page in lib/overview.json. Weighted keyword scores, topic boosts and conversation context select four pages. Common policy questions and curriculum rows have deterministic paths. This avoids a separate vector service for 16 pages. Paraphrases and multilingual queries may retrieve weaker evidence. A cited page still needs human verification.
-- **Memory.** Browser local storage holds conversations and extracted profiles. The server sees bounded conversation context, including the start and most recent turns, plus structured profile data. History persists in the same browser, without cross-device sync. Delete chats before leaving a shared device.
+- **Small, auditable knowledge index.** The supplied overview's content pages 2–17 are indexed by page in lib/overview.json. Weighted keyword scores, topic boosts and conversation context select two or three relevant excerpts from the indexed pages. Common policy questions and curriculum rows have deterministic paths. This avoids a separate vector service for 16 pages. Paraphrases and multilingual queries may retrieve weaker evidence. A cited page still needs human verification.
+- **Memory.** Browser local storage holds conversations and extracted profiles. Repeated source pages are stored once. The server sees bounded conversation context, including the start and most recent turns, plus structured profile data. History persists in the same browser, without cross-device sync. Delete chats before leaving a shared device.
 - **Documents.** The server parses text in memory, removes common emails, phone numbers and URLs and sends text to NVIDIA. This does not guarantee anonymization. Use only your own or fictional documents. Scanned images require OCR outside this app. Original files are never placed in the analytics store.
-- **Matching.** A résumé search and a keyword search run concurrently. Explicit role changes use keyword results to avoid mixing unrelated recommendations. Deduplicate by portal URL and apply supported location or work-mode filters before ranking up to six jobs. The heuristic awards up to 35 points for coverage, 25 for skill evidence, 20 for title overlap and 20 for entry-level compatibility. Senior roles receive a 45-point penalty for junior profiles. Scores describe observed overlap and cannot predict hiring. Sparse listings can distort scores. Skill gaps refer only to the extracted profile.
-- **Analytics.** Private Blob stores pseudonymous response metrics, feedback and stage timings without raw questions, chat text or files. The admin view is limited to the latest 100 responses. Without Blob, local metrics are process-local. Message ratings and model sentiment are independent. A response without a vote is excluded from the satisfaction denominator.
+- **Matching.** A résumé search and a keyword search run concurrently. Explicit role changes use keyword results to avoid mixing unrelated recommendations. Merge duplicate listings by portal URL and combine supported location, entry-level eligibility and work-mode filters before ranking up to six jobs. The heuristic awards up to 35 points for coverage, 25 for skill evidence, 20 for title overlap and 20 for entry-level compatibility. Senior roles receive a 45-point penalty for junior profiles. Scores describe observed overlap and cannot predict hiring. Sparse listings can distort scores. Skill gaps refer only to the extracted profile.
+- **Analytics.** Private Blob stores pseudonymous response metrics, feedback and stage timings without raw questions, chat text or files. The admin view is limited to the latest 100 responses. Without Blob, local metrics are process-local. Message ratings and model sentiment are independent. A response without a vote is excluded from the satisfaction denominator. If sentiment inference fails, no inferred vote is counted. Per-stage costs are unavailable for older stored events.
 - **Cost.** NVIDIA reports input and output tokens. Estimated cost uses [published serverless rates](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b?setup=agents) of $0.05 and $0.16 per million respectively. Credits, infrastructure and any portal-side model use are excluded. Local retrieval and parsing use zero LLM tokens.
 - **Boundaries.** Type validation, file constraints, an in-process request limit and private server secrets are designed for a challenge demo. For wider rollout add distributed quotas, account authentication, malware scanning, storage retention rules and monitoring. The admin password should stay with the operator.
 
@@ -62,3 +62,12 @@ The evaluation uses live inference and can consume credits. The 30 cases check e
 
 For optional Python tools install dependencies with `python -m pip install -r scripts/requirements.txt` and use a local Chrome installation. Run `python scripts/smoke.py https://alumnx-compass-two.vercel.app` for a real browser test that creates synthetic interactions, including one vote. Use `python scripts/diagram.py` to render the architecture and `python scripts/ingest.py` to rebuild the index from the original overview in Downloads.
 
+
+
+### Additional acceptance checks
+
+Run `node --env-file=.env.local --import tsx scripts/live.ts http://localhost:3217` against your own server running on port 3217. This test uses a fictional profile, exercises Word parsing and filters, and checks the protected metrics endpoint with your local admin password. Only target a server you control. Run `npm start -- -p 3217` after the production build.
+
+### Known limitations
+
+Recent history and the start of the conversation are sent on long chats. Search covers the returned candidate pool (up to 25 listings per tool) and supports a finite location vocabulary. The dashboard shows response-stage costs at the configured model rates, excluding unreported usage from interrupted requests. Analytics include test activity. A printed score measures observed overlap, not a calibrated outcome. No feature posts jobs or applies on the user's behalf.

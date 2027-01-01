@@ -1,3 +1,4 @@
+import { inferred, byStage } from "../lib/usage";
 import { useState } from "react";
 import type { Metric } from "../lib/types";
 import { ArrowLeft, LockKeyhole, RefreshCw } from "lucide-react";
@@ -43,10 +44,20 @@ export default function Insights({
     [key, password] = useState(""),
     [note, status] = useState(""),
     [selected, pick] = useState("");
-  const all = data || local;
+  const [windowDays, changeWindow] = useState(0);
+  const all = (data || local).filter(
+    (r) => !windowDays || r.time >= Date.now() - windowDays * 86400000,
+  );
   const rows = selected ? all.filter((t) => t.chat === selected) : all;
   const stats = totals(rows),
     votes = rows.filter((t) => t.feedback);
+  const grouped = new Map<string, Metric[]>();
+  for (const r of [...rows].sort((a, b) => a.time - b.time)) {
+    const day = new Date(r.time).toLocaleDateString();
+    if (!grouped.has(day)) grouped.set(day, []);
+    grouped.get(day)!.push(r);
+  }
+  const daily = [...grouped.entries()].slice(-7);
   async function unlock() {
     status("Loading…");
     try {
@@ -108,6 +119,19 @@ export default function Insights({
         </form>
         <small>{note}</small>
         <select
+          aria-label="Period"
+          value={windowDays}
+          onChange={(e) => {
+            changeWindow(Number(e.target.value));
+            pick("");
+          }}
+        >
+          <option value="0">All available dates</option>
+          <option value="1">Last 24 hours</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+        <select
           aria-label="Filter conversation"
           value={selected}
           onChange={(e) => pick(e.target.value)}
@@ -150,15 +174,73 @@ export default function Insights({
             </div>
           ))}
         </div>
+        <section className="summary">
+          <strong>
+            {votes.length} of {rows.length} responses rated
+          </strong>
+          <p>
+            AI estimate only ·{" "}
+            {rows.filter((t) => !t.feedback && inferred(t)).length}  |  No vote
+            or estimate ·{" "}
+            {rows.filter((t) => !t.feedback && !inferred(t)).length}. Happy
+            votes use rated answers only.
+          </p>
+        </section>
         <div className="charts">
           <Bars name="Question topics" values={rows.map((r) => r.category)} />
           <Bars name="Human feedback" values={votes.map((r) => r.feedback!)} />
           <Bars
-            name="AI sentiment"
-            values={rows
-              .filter((r) => r.stages.some((s) => s.name.includes("entiment")))
-              .map((r) => r.mood)}
+            name="AI sentiment · all estimates"
+            values={rows.flatMap((r) => (inferred(r) ? [inferred(r)!] : []))}
           />
+        </div>
+        <div className="detailsGrid">
+          <section className="panel table">
+            <h3>Usage by stage</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Stage</th>
+                  <th>Input</th>
+                  <th>Output</th>
+                  <th>Est. USD</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byStage(rows).map((s) => (
+                  <tr key={s.name}>
+                    <td>{s.name}</td>
+                    <td>{s.input}</td>
+                    <td>{s.output}</td>
+                    <td>{s.cost?.toFixed(6) ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section className="panel">
+            <h3>Tokens by day</h3>
+            <p>Latest seven active days</p>
+            {daily.map(([d, items]) => {
+              const day = totals(items);
+              return (
+                <div key={d} className="bar">
+                  <span>{d}</span>
+                  <b>
+                    {day.tokens} · ${day.cost}
+                  </b>
+                  <div>
+                    <i
+                      style={{
+                        width:
+                          (100 * day.tokens) / Math.max(1, stats.tokens) + "%",
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
         </div>
         <section className="panel table">
           <h3>Conversation activity</h3>
@@ -170,6 +252,7 @@ export default function Insights({
               <tr>
                 {[
                   "Chat",
+                  "Sent",
                   "Topic",
                   "Feedback",
                   "AI mood",
@@ -190,15 +273,17 @@ export default function Insights({
                     </button>
                   </td>
                   <td>
+                    {new Date(t.time).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </td>
+                  <td>
                     {t.category}
                     {t.gap ? " · gap" : ""}
                   </td>
                   <td>{t.feedback || "—"}</td>
-                  <td>
-                    {t.stages.some((s) => s.name.includes("entiment"))
-                      ? t.mood
-                      : "—"}
-                  </td>
+                  <td>{inferred(t) || "—"}</td>
                   <td>{totals([t]).tokens}</td>
                   <td>{totals([t]).cost}</td>
                   <td>{t.ms} ms</td>

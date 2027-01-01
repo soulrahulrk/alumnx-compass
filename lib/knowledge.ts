@@ -9,10 +9,19 @@ const words = (s: string) =>
           .split(" ")
           .includes(w),
     ) || [];
-const index = pages.map((p) => words(p));
+// Materialize term counts once per worker. History never changes the index.
+const documents = new Map<string, number>();
+const index = pages.map((text) => {
+  const counts = new Map<string, number>();
+  for (const w of words(text)) counts.set(w, (counts.get(w) || 0) + 1);
+  for (const w of counts.keys()) documents.set(w, (documents.get(w) || 0) + 1);
+  return counts;
+});
 export function retrieve(q: string, history: string) {
+  history = history.slice(-1400);
   const terms = new Set(words(q)),
     context = new Set(words(history));
+  const all = new Set([...terms, ...context]);
   const boosts: [RegExp, number[]][] = [
     [
       /pric|fees?|cost|plan|timing|schedule|batch|accelerator|eligib|program|course|duration|class|start|gst/i,
@@ -29,19 +38,21 @@ export function retrieve(q: string, history: string) {
     [/talent hunt|internship|competition|prize|submission/i, [16, 17]],
     [/alumni|success|placed|testimonial/i, [14, 15]],
     [/roadmap|career|learn|interview|fresher/i, [9, 10, 11]],
-    [/what is (an? )?(ai )?fde|forward deployed/i, [9]],
+    [/what is (an? )?(ai )?fde|forward deployed|fde stand|fde mean/i, [9]],
+    [/demo day|cohort|ta hours|weekday|batch|class timings/i, [5]],
+    [/cap[a-z]+tor|trading|research.*pdf/i, [13]],
     [/project|drone|clinic|capacitor|trading/i, [12, 13, 14]],
-    [/what is alumnx|company|about alumnx/i, [2, 3]],
+    [/what is alumnx|about (the )?company|about alumnx/i, [2, 3]],
   ];
   return index
     .map((tokens, i) => {
       let score = 0;
-      for (const w of new Set([...terms, ...context])) {
-        const freq = tokens.filter((t) => t === w).length;
+      for (const w of all) {
+        const freq = tokens.get(w);
         if (freq)
           score +=
-            ((terms.has(w) ? 1 : 0.25) *
-              Math.log(18 / (1 + index.filter((a) => a.includes(w)).length)) *
+            ((terms.has(w) ? (documents.get(w) === 1 ? 3 : 1) : 0.15) *
+              Math.log(18 / (1 + documents.get(w)!)) *
               freq) /
             (freq + 1);
       }
@@ -52,6 +63,41 @@ export function retrieve(q: string, history: string) {
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 4);
+}
+// Use a small window around relevant lines, with a wider budget for comparisons.
+export function evidence(q: string, history: string) {
+  const ranked = retrieve(q, history);
+  const broad =
+    /\b(compare|difference|roadmap|all|vs|both|between|list|and|projects|programs|examples)\b/i.test(
+      q,
+    );
+  const terms = new Set(words(q));
+  return ranked.slice(0, broad ? 3 : 2).map(({ page, text }, i) => {
+    const lines = text
+      .split("\n")
+      .filter((l) => !l.includes("99490 14298Page"));
+    const budget = broad ? 1450 : i ? 830 : 1320;
+    let hit = 0,
+      best = 0;
+    lines.forEach((line, j) => {
+      const score = words(line).reduce(
+        (s, t) => s + (terms.has(t) ? 1 / (documents.get(t) || 1) : 0),
+        0,
+      );
+      if (score > best) {
+        best = score;
+        hit = j;
+      }
+    });
+    let start = hit,
+      end = hit + 1,
+      n = lines[hit].length;
+    while (n < budget && (start > 0 || end < lines.length)) {
+      if (start > 0) n += lines[--start].length;
+      if (end < lines.length) n += lines[end++].length;
+    }
+    return { page, text: lines.slice(start, end).join("\n") };
+  });
 }
 export function fallback(q: string): [string, number[]] {
   if (/refund|emi\b|scholarship|recording|discount|salary|stipend/i.test(q))

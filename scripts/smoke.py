@@ -34,9 +34,35 @@ with sync_playwright() as p:
   t.screenshot(path=".local/results.png")
   t.get_by_label("Open menu").click()
   t.get_by_text("Insights",exact=True).click()
-  assert t.locator("tbody tr").count()==2
+  assert t.locator(".table").last.locator("tbody tr").count()==2
+  assert t.get_by_text("Usage by stage").is_visible()
+  assert t.get_by_text("Tokens by day").is_visible()
   t.set_viewport_size({"width":1260,"height":800})
-  t.screenshot(path=".local/dashboard.png")
+  t.screenshot(path=".local/dashboard.png",full_page=True)
+  t.get_by_label("Filter conversation").select_option(index=1)
+  t.get_by_label("Period").select_option("1")
+  assert t.locator(".table").last.locator("tbody tr").count()==2
+  t.get_by_text("Back to chats").click()
+  t.get_by_role("button",name="Neutral",exact=True).last.click()
+  t.locator('article').last.locator('[aria-pressed=true]').wait_for()
+  t.get_by_role("button",name="Not happy",exact=True).last.click()
+  t.locator('article').last.locator('[aria-label="Not happy"][aria-pressed=true]').wait_for()
+  t.reload(wait_until="networkidle")
+  assert t.locator('article').last.locator('[aria-label="Not happy"][aria-pressed=true]').count()==1
+  t.locator('.usage').click()
+  assert 'MCP search' in t.locator('.popover').inner_text()
+  t.locator('.usage').click()
+  t.get_by_text('Remote only',exact=True).last.click()
+  t.locator('article').nth(2).wait_for(timeout=50000)
+  t.reload(wait_until="networkidle")
+  assert t.locator("article").count()==3
+  t.get_by_text('Fresher only',exact=True).last.click()
+  t.locator('article').nth(3).wait_for(timeout=50000)
+  assert 'remote' in t.locator('article').last.locator('.copy').inner_text().lower()
+  t.get_by_text('New chat').click()
+  assert t.locator("article").count()==0
+  t.locator('nav button').first.click()
+  assert t.locator("article").count()==4
   fresh=b.new_page()
   fresh.goto(url,wait_until="networkidle")
   assert fresh.locator("article").count()==0

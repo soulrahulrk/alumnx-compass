@@ -1,6 +1,92 @@
 import { source } from "./knowledge";
 // High-stakes claims and ordered curriculum rows are deterministic.
 export function verified(q: string) {
+  const hunt = /talent hunt|competition|internship|hackathon/i.test(q);
+  if (
+    /who (is|was)|which company|where (did|does)|what role|what job/i.test(q)
+  ) {
+    for (const page of [14, 15]) {
+      const records = source(page)
+        .text.split("\n")
+        .map((l) => l.split(/ {3,}/));
+      for (const [name, role] of records)
+        if (
+          role &&
+          name.length > 5 &&
+          q.toLowerCase().includes(name.toLowerCase())
+        )
+          return {
+            page,
+            answer:
+              name +
+              " is listed in the alumni stories as " +
+              role +
+              ". This is an individual outcome, not a placement guarantee.",
+          };
+    }
+  }
+  if (
+    /mentor/i.test(q) &&
+    /fee|cost|price|how much|how many|cohort size/i.test(q) &&
+    !/accelerator|compare|refund|discount/i.test(q)
+  )
+    return {
+      page: 7,
+      related: [8],
+      answer:
+        "Personalised AI Mentorship costs ₹1,25,000 per participant including GST. Admission is by application, with 5 senior leaders per cohort. It includes individual sessions with Vijender, an AI implementation roadmap and six months of priority support.",
+    };
+  if (
+    !hunt &&
+    /accelerator|cohort|demo day|weekday|batch|ta hours/i.test(q) &&
+    /start|end date|timing|schedule|when|demo day|ta hours|how long|duration/i.test(
+      q,
+    ) &&
+    !/fee|refund|emi\b|pric|placement|mentor|rag\b|mcp|eligib|week \d|registration|application/i.test(
+      q,
+    )
+  ) {
+    return {
+      page: 5,
+      answer:
+        "The listed AI FDE Accelerator runs from 18 Jan to 26 Feb 2027. Demo day is Saturday 27 Feb 2027.\n\nMonday–Friday (IST)\n• Live class with Vijender, 9 to 10 PM\n• Assessment and interview prep, 7:30 to 8 PM\n• TA support, 11 AM to 1 PM and 5 to 7 PM\n\nSaturday project sessions run from 11 AM to 4 PM IST.",
+    };
+  }
+  if (
+    !hunt &&
+    /accelerator|program|course/i.test(q) &&
+    /eligib|prerequisite|prior ai|experience required|can .*fresher|fresher.*join/i.test(
+      q,
+    ) &&
+    !/mentor|senior/i.test(q)
+  ) {
+    return {
+      page: 5,
+      answer:
+        "The Accelerator is designed for engineers with 1 to 8 years of experience who are comfortable programming. No prior AI experience is required. The overview doesn’t confirm exceptions for freshers. Check with support@alumnx.com if you fall outside that range.",
+    };
+  }
+  if (
+    /^(?:please )?(?:what (?:is|does)|define) (?:an? )?(?:ai )?fde(?: mean| stand for)?[.?! ]*$/i.test(
+      q,
+    )
+  )
+    return {
+      page: 9,
+      answer:
+        "A Forward Deployed Engineer (FDE) works directly with a customer to understand a workflow, build an AI solution using their systems and data, and deploy and maintain it. The role combines engineering, evaluation and customer communication.",
+    };
+  if (
+    /^(who (is|was|founded)|when was|tell me about|who.s).{0,55}(founder|ceo|vijender|company founded|alumnx( ai labs)?)[?!. ]*$/i.test(
+      q,
+    ) &&
+    !/course|program/i.test(q)
+  )
+    return {
+      page: 4,
+      answer:
+        "Vijender Pochampally founded Alumnx AI Labs in 2024. He is its CEO and primary instructor. He studied at IIT Guwahati and SIBM Pune and has over 20 years of technology experience.",
+    };
   if (
     /\b(contact (details|email|number)|support email|phone number|contact alumnx|office address)\b/i.test(
       q,
