@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Compass | Agent architecture</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}body{width:210mm;margin:0;background:#f5f8f6;color:#113b37;font:14px/1.42 Arial,sans-serif;print-color-adjust:exact}
+main{padding:38px 42px}
+header{display:flex;justify-content:space-between;color:#217560;font:bold 11px Arial;letter-spacing:1.7px;border-bottom:1px solid #b1cec3;padding-bottom:16px}
+h1{font-size:34px;letter-spacing:-1.5px;margin:18px 0 3px}
+p{margin:0 0 16px;color:#506a66}
+section{border:1px solid #bdd5cd;border-radius:12px;padding:12px 17px;background:white}
+h2{font-size:16px;margin:0 0 3px}
+.dark{background:#103c37;color:white;border-color:#103c37}
+.arrow{text-align:center;line-height:27px;color:#19755d;font-size:21px;font-weight:bold}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.row section{font-size:13px;padding:14px}
+b{color:#12725e}em{font:700 10px Arial;letter-spacing:1px;color:#217560;display:block;margin-bottom:8px}
+.line{height:16px;border:1.5px solid #19755d;margin:0 16.66%;border-bottom:0;position:relative}
+.line:before{content:"";position:absolute;height:16px;left:50%;border-left:1.5px solid #19755d}
+.reverse{transform:rotate(180deg)}
+.join{text-align:center;line-height:14px;color:#19755d}
+.mint{background:#d9f3e7}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+footer{border-top:1px solid #b1cec3;padding-top:13px;margin-top:20px;color:#506a66;font-size:12px}
+</style><main>
+<header><span>COMPASS &nbsp; / &nbsp; ALUMNX AI LABS</span><span>FDE TALENT HUNT &nbsp; • &nbsp; 2027</span></header>
+<h1>One assistant, three decision paths</h1>
+<p>How a user’s message becomes a cited answer or a ranked list of live job openings.</p>
+<section><h2>01 &nbsp; Chat in the browser</h2>Next.js sends the question, recent context and optional résumé to a server route over HTTPS. This browser keeps chat history and the extracted profile between visits.</section>
+<div class="arrow">↓</div>
+<section class="dark"><h2>02 &nbsp; Agent orchestrator on Vercel</h2>Validate the request and file size. Apply a per-instance request limit. Route by attachment, intent and prior job search. Only server code can invoke the two permitted MCP tools.</section>
+<div class="join">│</div><div class="line"></div>
+<div class="row">
+<section><em>A &nbsp; / &nbsp; PROGRAM QUESTION</em><h2>Find evidence</h2>Look up verified facts or retrieve four relevant pages from the Alumnx overview. NVIDIA Nemotron produces an answer with page references. Flag missing evidence and offer a support contact.</section>
+<section><em>B &nbsp; / &nbsp; RÉSUMÉ UPLOAD</em><h2>Build a profile</h2>Parse PDF, DOC or DOCX in memory. Strip common contact details. Nemotron extracts skills, education, experience and a target role. Pass the profile to the search path.<br><br><b>Continues to C →</b></section>
+<section><em>C &nbsp; / &nbsp; JOB REQUEST</em><h2>Search Alumnx Jobs</h2>Use keyword search and, when relevant, résumé search through MCP. Keep portal links, remove duplicates and filter results. Score skill evidence, title overlap and experience fit.</section>
+</div>
+<div class="line reverse"></div><div class="join">│</div>
+<section class="mint"><h2>03 &nbsp; Assemble the response</h2>Return an answer with expandable evidence or job cards with match reasons and skill gaps. Record input and output tokens by model stage, estimated USD cost and elapsed time.</section>
+<div class="arrow">↓</div>
+<div class="split">
+<section><h2>04 &nbsp; Collect feedback</h2>The user can select Happy, Neutral or Not happy. Nemotron estimates sentiment from context separately. A missing vote remains missing.</section>
+<section><h2>05 &nbsp; Review insights</h2>Private Vercel Blob stores event metrics without chat text or résumés. The dashboard separates user votes from inferred sentiment and shows conversation costs.</section>
+</div>
+<footer>Operational boundaries &nbsp; · &nbsp; No job posting. No file archive. Server-only credentials. Team metrics require an admin password. The app shows a limited offline guide if model access fails.</footer>
+</main></html>

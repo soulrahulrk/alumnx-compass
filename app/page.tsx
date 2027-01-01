@@ -1,0 +1,570 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  Compass,
+  Plus,
+  Search,
+  ChartNoAxesCombined,
+  MessageSquare,
+  Trash2,
+  Menu,
+  Paperclip,
+  ArrowUp,
+  BookOpen,
+  BriefcaseBusiness,
+  FileText,
+  ArrowUpRight,
+  Activity,
+  Smile,
+  Meh,
+  Frown,
+  X,
+  ShieldCheck,
+  ChevronRight,
+  GraduationCap,
+} from "lucide-react";
+import type { Thread, Turn, Mood } from "../lib/types";
+import Insights, { totals } from "./Insights";
+import Scene from "./Scene";
+import { gaps } from "../lib/gaps";
+const prompts = [
+  {
+    title: "Explore programs",
+    hint: "Compare fees and plans",
+    icon: BookOpen,
+    q: "Compare the Alumnx programs, fees and placement support.",
+  },
+  {
+    title: "Review my résumé",
+    hint: "Get personalized matches",
+    icon: FileText,
+    q: "",
+  },
+  {
+    title: "Find open jobs",
+    hint: "Browse live AI roles",
+    icon: BriefcaseBusiness,
+    q: "Find AI Engineer jobs",
+  },
+  {
+    title: "Plan my career",
+    hint: "Learn how to become an FDE",
+    icon: GraduationCap,
+    q: "What is an FDE and how do I become one?",
+  },
+];
+const key = "compass.v1";
+const clock = (time: number) =>
+  new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function Message({
+  t,
+  vote,
+  send,
+}: {
+  t: Turn;
+  vote: (m: Mood) => void;
+  send: (q: string) => void;
+}) {
+  const usage = totals([t]);
+  const skills = t.profile && t.jobs ? gaps(t.jobs) : [];
+  return (
+    <article>
+      <div className="user bubble">
+        {t.question}
+        <time>{clock(t.time)}</time>
+      </div>
+      <div className="bot bubble">
+        {t.profile && t.category === "Résumé" && (
+          <section className="job">
+            <small>Résumé profile</small>
+            <h3>{t.profile.role}</h3>
+            <p>{t.profile.education}</p>
+            <p>{t.profile.experience}</p>
+            <div className="tags">
+              {t.profile.skills.map((s) => (
+                <span key={s}>{s}</span>
+              ))}
+            </div>
+          </section>
+        )}
+        <div className="copy">
+          {t.answer
+            .split("**")
+            .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
+        </div>
+        {!!skills.length && (
+          <section className="job">
+            <h3>Skills to explore</h3>
+            <small>
+              Listed in these jobs and absent from the extracted profile
+            </small>
+            {skills.map((s) => (
+              <p key={s.name}>
+                <b>{s.name}</b> · {s.count} of {t.jobs?.length} roles{" "}
+                {s.week ? " · Accelerator week " + s.week : ""}
+              </p>
+            ))}
+            {skills.some((s) => s.week) && (
+              <small>Week references from the Alumnx overview, page 6.</small>
+            )}
+          </section>
+        )}
+        {t.jobs?.map((job, i) => (
+          <section className="job" key={job.url}>
+            <small>
+              {[job.company, job.location].filter(Boolean).join(" · ")}
+            </small>
+            <h3>
+              {i + 1}. {job.title}
+            </h3>
+            {job.score !== null && (
+              <>
+                <b>Fit score · {job.score}/100</b>
+                <p>Matched · {job.match.join(", ") || "Limited skill data"}</p>
+                {!!job.missing.length && (
+                  <p>Not on profile · {job.missing.join(", ")}</p>
+                )}
+              </>
+            )}
+            <a target="_blank" rel="noreferrer" href={job.url}>
+              View on Alumnx <ArrowUpRight />
+            </a>
+          </section>
+        ))}
+        {!!t.jobs?.length && (
+          <div className="tags">
+            {[
+              "Remote only",
+              "Fresher only",
+              ...(t.profile ? ["Which skills am I missing?"] : []),
+            ].map((p) => (
+              <button key={p} onClick={() => send(p)}>
+                {p}
+              </button>
+            ))}
+          </div>
+        )}
+        {t.sources.map((s) => (
+          <details key={s.page}>
+            <summary>Alumnx overview · page {s.page}</summary>
+            <div className="excerpt">{s.text}</div>
+          </details>
+        ))}
+        <div className="reactions">
+          {(["Happy", "Neutral", "Not happy"] as Mood[]).map((label, i) => {
+            const Icon = [Smile, Meh, Frown][i];
+            return (
+              <button
+                key={label}
+                title={label}
+                aria-label={label}
+                aria-pressed={t.feedback === label}
+                onClick={() => vote(label)}
+              >
+                <Icon />
+              </button>
+            );
+          })}
+          <time>{clock(t.time)}</time>
+        </div>
+        <details>
+          <summary>
+            {t.mode} · {usage.tokens} tokens · ${usage.cost}
+          </summary>
+          {t.stages.map((s) => (
+            <p key={s.name}>
+              {s.name} · {s.input} in / {s.output} out · {s.ms} ms
+            </p>
+          ))}
+          <small>Estimated USD using NVIDIA serverless rates.</small>
+        </details>
+      </div>
+    </article>
+  );
+}
+export default function Home() {
+  const [threads, setThreads] = useState<Thread[]>([]),
+    [active, setActive] = useState(""),
+    [ready, init] = useState(false);
+  const [q, type] = useState(""),
+    [query, filter] = useState(""),
+    [pending, wait] = useState(""),
+    [error, warn] = useState("");
+  const [panel, toggle] = useState(false),
+    [dash, view] = useState(false),
+    [file, attach] = useState<File>();
+  const [info, show] = useState(false);
+  const upload = useRef<HTMLInputElement>(null),
+    scroll = useRef<HTMLDivElement>(null);
+  const turns = threads.find((t) => t.id === active)?.turns || [],
+    usage = totals(turns);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      if (Array.isArray(saved)) {
+        setThreads(saved);
+        setActive(saved[0]?.id || "");
+      }
+    } catch {}
+    init(true);
+  }, []);
+  useEffect(() => {
+    if (ready)
+      try {
+        localStorage.setItem(key, JSON.stringify(threads));
+      } catch {
+        warn("Browser storage full. Delete an old chat to keep saving.");
+      }
+  }, [threads, ready]);
+  useEffect(() => {
+    const box = scroll.current;
+    if (!box) return;
+    const last = box.querySelector("article:last-child");
+    if (last && !pending) last.scrollIntoView({ block: "start" });
+    else box.scrollTop = box.scrollHeight;
+  }, [active, turns.length, pending, dash]);
+  function open(id: string) {
+    setActive(id);
+    toggle(false);
+    type("");
+    attach(undefined);
+    warn("");
+    show(false);
+  }
+  async function send(question: string) {
+    if (pending || (!question.trim() && !file)) return;
+    const id = active || crypto.randomUUID();
+    const form = new FormData();
+    const label = file
+      ? "Résumé review" + (question ? " · " + question : "")
+      : question.trim();
+    const context = (t: Turn) =>
+      "User: " +
+      t.question +
+      "\nCompass: " +
+      t.answer +
+      " " +
+      (t.jobs
+        ?.map((j, i) =>
+          [
+            i + 1,
+            j.title,
+            j.company,
+            "matched",
+            ...j.match,
+            "missing",
+            ...j.missing,
+          ].join(" "),
+        )
+        .join("; ") || "");
+    const history = turns.map(context).join("\n");
+    form.set(
+      "data",
+      JSON.stringify({
+        q: question.trim(),
+        chat: id,
+        history:
+          history.length > 6500
+            ? history.slice(0, 900) + "\n…" + history.slice(-5500)
+            : history,
+        profile: turns.at(-1)?.profile,
+        previous: turns.findLast((t) => t.query)?.query,
+      }),
+    );
+    if (file) form.set("file", file);
+    wait(label);
+    warn("");
+    type("");
+    try {
+      const res = await fetch("/api/chat", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || "Please retry.");
+      const next = { id, turns: [...turns, { ...data, question: label }] };
+      setThreads((old) => [next, ...old.filter((t) => t.id !== id)]);
+      setActive(id);
+      attach(undefined);
+    } catch (e) {
+      warn(
+        e instanceof SyntaxError
+          ? "Could not reach Compass. Please retry."
+          : (e as Error).message,
+      );
+      type(question);
+    } finally {
+      wait("");
+    }
+  }
+  async function rate(turn: Turn, feedback: Mood) {
+    try {
+      const response = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: turn.id, time: turn.time, feedback }),
+      });
+      if (!response.ok || !(await response.json()).saved) throw Error();
+      setThreads((old) =>
+        old.map((t) =>
+          t.id !== turn.chat
+            ? t
+            : {
+                ...t,
+                turns: t.turns.map((m) =>
+                  m.id === turn.id ? { ...m, feedback } : m,
+                ),
+              },
+        ),
+      );
+    } catch {
+      warn("Feedback could not be saved. Please try again.");
+    }
+  }
+  if (dash)
+    return (
+      <Insights
+        local={threads.flatMap((t) => t.turns)}
+        back={() => view(false)}
+      />
+    );
+  return (
+    <main>
+      {panel && (
+        <button
+          className="shade"
+          aria-label="Close menu"
+          onClick={() => toggle(false)}
+        />
+      )}
+      <aside className={panel ? "open" : ""}>
+        <div className="brand">
+          <Compass /> Compass
+        </div>
+        <button
+          className="primary"
+          disabled={!!pending}
+          onClick={() => open("")}
+        >
+          <Plus /> New chat
+        </button>
+        <label className="search">
+          <Search />
+          <input
+            value={query}
+            placeholder="Search chats"
+            onChange={(e) => filter(e.target.value)}
+          />
+        </label>
+        <h4>Recent chats</h4>
+        <nav>
+          {!threads.length && <p>Your conversations will appear here.</p>}
+          {threads
+            .filter((t) =>
+              t.turns.some((m) =>
+                m.question.toLowerCase().includes(query.toLowerCase()),
+              ),
+            )
+            .map((t) => (
+              <div
+                className={t.id === active ? "thread current" : "thread"}
+                key={t.id}
+              >
+                <button disabled={!!pending} onClick={() => open(t.id)}>
+                  <MessageSquare />
+                  <span>{t.turns[0].question}</span>
+                </button>
+                <button
+                  disabled={!!pending}
+                  title="Delete chat"
+                  onClick={() => {
+                    if (
+                      confirm("Remove this chat and profile from this browser?")
+                    ) {
+                      setThreads((old) => old.filter((x) => x.id !== t.id));
+                      if (active === t.id) open("");
+                    }
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+        </nav>
+        <button
+          className="side"
+          onClick={() => {
+            view(true);
+            toggle(false);
+          }}
+        >
+          <ChartNoAxesCombined /> Insights <ChevronRight />
+        </button>
+        <div className="foot">
+          <ShieldCheck /> History saved on this device
+        </div>
+      </aside>
+      <div className="workspace">
+        <header>
+          <button
+            className="mobile"
+            aria-label="Open menu"
+            onClick={() => toggle(true)}
+          >
+            <Menu />
+          </button>
+          <div className="avatar">
+            <Compass />
+          </div>
+          <div>
+            <strong>Alumnx AI</strong>
+            <small>
+              <i /> Career assistant
+            </small>
+          </div>
+          <button className="usage" onClick={() => show(!info)}>
+            <Activity /> {usage.tokens.toLocaleString()} tokens
+          </button>
+        </header>
+        {info && (
+          <div className="popover">
+            <b>Conversation usage</b>
+            <p>
+              {usage.input} input · {usage.output} output
+            </p>
+            <p>Estimated cost · ${usage.cost}</p>
+            <small>Chat {active.slice(0, 8) || "not started"}</small>
+          </div>
+        )}
+        <div className="stream" ref={scroll}>
+          {!turns.length && !pending ? (
+            <div className="welcome">
+              <Scene />
+              <h1>Where do you want to go?</h1>
+              <p>
+                Explore Alumnx programs, review your résumé or discover your
+                next role.
+              </p>
+              <div className="grid">
+                {prompts.map(({ title, hint, icon: Icon, q }) => (
+                  <button
+                    key={title}
+                    onClick={() => (q ? send(q) : upload.current?.click())}
+                  >
+                    <span>
+                      <Icon />
+                    </span>
+                    <div>
+                      <b>{title}</b>
+                      <small>{hint}</small>
+                    </div>
+                    <ArrowUpRight />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="messages">
+              {turns.map((t) => (
+                <Message
+                  t={t}
+                  vote={(v) => rate(t, v)}
+                  send={send}
+                  key={t.id}
+                />
+              ))}
+              {pending && (
+                <>
+                  <div className="bubble user">{pending}</div>
+                  <div role="status" className="bubble bot pulse">
+                    {file
+                      ? "Reviewing your résumé and searching Alumnx Jobs…"
+                      : "Working on your question…"}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        <footer>
+          {error && <p role="alert">{error}</p>}
+          {file && (
+            <div className="attachment">
+              <FileText />
+              {file.name}
+              <button
+                aria-label="Remove upload"
+                onClick={() => attach(undefined)}
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(q);
+            }}
+          >
+            <input
+              hidden
+              type="file"
+              accept=".pdf,.doc,.docx"
+              ref={upload}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                if (f.size > 3000000 || !/\.(pdf|docx?)$/i.test(f.name)) {
+                  warn("Choose a PDF, DOC or DOCX under 3 MB.");
+                  return;
+                }
+                warn("");
+                attach(f);
+              }}
+            />
+            <button
+              type="button"
+              title="Attach résumé"
+              disabled={!!pending}
+              onClick={() => upload.current?.click()}
+            >
+              <Paperclip />
+            </button>
+            <textarea
+              aria-label="Message"
+              rows={1}
+              maxLength={1200}
+              placeholder={
+                file ? "Send for résumé analysis…" : "Ask Alumnx AI anything…"
+              }
+              value={q}
+              disabled={!!pending}
+              onChange={(e) => type(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  send(q);
+                }
+              }}
+            />
+            <button
+              className="send"
+              aria-label="Send"
+              disabled={!!pending || (!q.trim() && !file)}
+            >
+              <ArrowUp />
+            </button>
+          </form>
+          <small>
+            {file
+              ? "Use your own or a fictional résumé. Text goes to NVIDIA and your profile to Alumnx Jobs."
+              : "AI can make mistakes. Check cited sources and job listings."}
+          </small>
+        </footer>
+      </div>
+    </main>
+  );
+}
