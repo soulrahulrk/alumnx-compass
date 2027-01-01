@@ -18,10 +18,12 @@ export function admin(request: Request) {
 }
 const limits = new Map<string, { start: number; n: number }>();
 export function blocked(req: Request) {
-  const key =
+  const ip =
     req.headers.get("x-real-ip") ||
     req.headers.get("x-forwarded-for") ||
     "local";
+  const key =
+    (new URL(req.url).pathname === "/api/admin" ? "rating:" : "chat:") + ip;
   const now = Date.now();
   if (limits.size > 5000)
     for (const [k, v] of limits) if (now - v.start > 60000) limits.delete(k);

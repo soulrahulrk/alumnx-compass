@@ -82,7 +82,7 @@ export async function answer(
   stages: Stage[],
 ) {
   const start = Date.now();
-  const fact = verified(q);
+  const fact = verified(q, history);
   const greeting =
     /^(hi|hey|hello|good (morning|afternoon|evening))[!. ,]*$/i.test(q);
   const thanks =
@@ -220,7 +220,7 @@ export async function sentiment(history: string, stages: Stage[]) {
       await ai(
         stages,
         "Sentiment",
-        'Classify latest user sentiment in context. A file upload, question or job search without explicit emotion is Neutral. Do not infer emotion from the assistant. Return {"mood":"Neutral"}. Allowed labels Happy, Neutral, Not happy.',
+        "Classify only the latest user message in the supplied conversation. Explicit thanks or satisfaction that a reply helped is Happy. A complaint, frustration, or a reply that did not help is Not happy. A routine question, upload or search without emotional signals is Neutral. Never infer emotion from the assistant. Return a JSON object with a single mood field. Its value must be one of Happy, Neutral, Not happy.",
         history,
         z.object({ mood }),
       )

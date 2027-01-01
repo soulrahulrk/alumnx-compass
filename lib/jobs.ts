@@ -137,6 +137,7 @@ export function rank(
   rows: Record<string, unknown>[],
   profile?: Profile,
   filter: string | string[] = "",
+  keyword = "",
 ): Job[] {
   const filters = Array.isArray(filter) ? filter : filter ? [filter] : [];
   const candidateSkills = new Set(
@@ -198,13 +199,21 @@ export function rank(
     const mode = String(
       r.mode || body.match(/Mode:\s*([^|\n]+)/i)?.[1] || "",
     ).trim();
+    const years = Number(
+      (experience || body).match(
+        /\b(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d+)?\+?\s*(?:years?|yrs?)\b/i,
+      )?.[1] ?? NaN,
+    );
     const juniorRole =
-      /\bfreshers?\b|trainee|intern(ship)?\b|entry[- ]level/i.test(body) ||
-      /^0\b/.test(experience);
+      (Number.isNaN(years) || years === 0) &&
+      !/\b(?:no|not (?:open to|for)) freshers?\b/i.test(body) &&
+      (/\bfreshers?\b|trainee|\bintern(ship)?\b|entry[- ]level/i.test(body) ||
+        /^0\b/.test(experience));
     if (
       !filters.every((f) => {
         if (f === "fresher") return juniorRole;
-        if (f === "onsite") return /office|on[ -]?site/i.test(mode);
+        if (/^onsite$/i.test(f)) return /office|on[ -]?site/i.test(mode);
+        if (/^(?:hybrid|remote)$/i.test(f)) return has(mode || location, f);
         if (/delhi|noida|gurugram|gurgaon/i.test(f) && /ncr/i.test(f))
           return /delhi|noida|gurugram|gurgaon|faridabad|ghaziabad/i.test(
             location,
@@ -213,7 +222,7 @@ export function rank(
           return /gurugram|gurgaon/i.test(location);
         if (/bengaluru|bangalore/i.test(f))
           return /bangalore|bengaluru/i.test(location);
-        return has(location + " " + mode, f);
+        return has(location, f);
       })
     )
       continue;
@@ -227,24 +236,20 @@ export function rank(
     const matched = (s: string) => candidateSkills.has(skillKey(s));
     const match = profile ? required.filter(matched) : [];
     const missing = profile ? required.filter((s) => !matched(s)) : [];
-    const role = [...new Set(profile?.role.toLowerCase().split(/\s+/))].filter(
-      (w) => w && has(title, w),
-    ).length;
-    const years = Number(
-      (experience || body).match(
-        /\b(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d+)?\+?\s*(?:years?|yrs?)\b/i,
-      )?.[1] ?? NaN,
-    );
+    const role = [
+      ...new Set((keyword || profile?.role || "").toLowerCase().split(/\s+/)),
+    ].filter((w) => w && has(title, w)).length;
     const senior =
       years >= 3 ||
       /\bsenior\b|\bsr\.?\s|lead\b|manager|architect|principal|staff engineer/i.test(
         title,
       );
-    const candidateYears = Number(
-      profile?.experience.match(
-        /\b(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)\b/i,
-      )?.[1] ?? NaN,
+    const tenure = profile?.experience.match(
+      /\b(\d+(?:\.\d+)?)\+?\s*(years?|yrs?|months?|mos?)\b/i,
     );
+    const candidateYears = tenure
+      ? Number(tenure[1]) / (/^m/i.test(tenure[2]) ? 12 : 1)
+      : NaN;
     const junior = Number.isFinite(candidateYears)
       ? candidateYears < 2
       : /\bfreshers?\b|\bstudent\b|\bintern(?:ship)?\b|\bentry[- ]level\b|\b(?:no|zero) (?:prior |professional |work )*experience\b|academic project/i.test(
@@ -300,11 +305,39 @@ export function rank(
       reason,
     });
   }
+  // The portal also matches descriptions. Prefer title hits within the same
+  // score, especially for an unranked keyword search.
+  const terms = keyword.toLowerCase().split(/\s+/).filter(Boolean);
+  const relevance = (title: string) =>
+    terms.filter((word) => has(title, word)).length;
   return result
     .filter((j) => j.score === null || j.score > 0)
-    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .sort(
+      (a, b) =>
+        (b.score || 0) - (a.score || 0) ||
+        relevance(b.title) - relevance(a.title),
+    )
     .slice(0, 6);
 }
+// Some exact technical titles return nothing even when their technology
+// appears in descriptions. Keep the requested title for scoring and filters.
+export async function keywordRows(
+  keyword: string,
+  lookup: (q: string) => Promise<Record<string, unknown>[]>,
+) {
+  const rows = await lookup(keyword);
+  const tech = keyword.match(/^(.+?)\s+(?:developer|engineer)s?$/i)?.[1];
+  if (
+    !rows.length &&
+    tech &&
+    skills.some((s) => skillKey(s) === skillKey(tech))
+  ) {
+    const wider = await lookup(tech);
+    if (wider.length) return { rows: wider, broader: tech };
+  }
+  return { rows, broader: undefined };
+}
+
 export async function search(
   keyword: string,
   profile?: Profile,
@@ -322,32 +355,44 @@ export async function search(
           resume ? /resume|cv|text/i.test(k) : /keyword|query|search/i.test(k),
         );
         if (!key) throw Error("schema");
-        const result = await client.callTool(
-          {
-            name: tool.name,
-            arguments: {
-              [key]: resume ? JSON.stringify(profile) : keyword,
-              topN: 25,
+        async function lookup(value: string) {
+          const result = await client.callTool(
+            {
+              name: tool.name,
+              arguments: {
+                [key!]: value,
+                topN: 25,
+              },
             },
-          },
-          undefined,
-          { timeout: 10000 },
-        );
-        if (result.isError) throw Error("portal unavailable");
-        const rows = objects(result.structuredContent);
-        return rows.length ? rows : objects(result.content);
+            undefined,
+            { timeout: value === keyword || resume ? 10000 : 4500 },
+          );
+          if (result.isError) throw Error("portal unavailable");
+          const rows = objects(result.structuredContent);
+          return rows.length ? rows : objects(result.content);
+        }
+        if (!resume && (!profile || explicitRole))
+          return keywordRows(keyword, lookup);
+        return {
+          rows: await lookup(resume ? JSON.stringify(profile) : keyword),
+          broader: undefined,
+        };
       });
     const settled = await Promise.allSettled(calls);
-    const rows = settled.flatMap((s) =>
+    const completed = settled.flatMap((s) =>
       s.status === "fulfilled" ? s.value : [],
     );
-    if (!settled.some((s) => s.status === "fulfilled"))
-      throw Error("search failed");
+    if (!completed.length) throw Error("search failed");
     const expected = profile && !explicitRole ? 2 : 1;
     return {
-      jobs: rank(rows, profile, filter),
-      partial:
-        settled.filter((s) => s.status === "fulfilled").length < expected,
+      jobs: rank(
+        completed.flatMap((r) => r.rows),
+        profile,
+        filter,
+        keyword,
+      ),
+      broader: completed.find((r) => r.broader)?.broader,
+      partial: completed.length < expected,
     };
   } finally {
     await client.close();

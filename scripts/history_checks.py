@@ -80,11 +80,57 @@ def quick_votes(t):
     assert "Negative ratings" in t.locator(".review").inner_text()
     assert "1 of 1 responses rated" in t.locator(".summary").inner_text()
 
+def attachment(t):
+    upload=t.locator("input[type=file]")
+    upload.set_input_files({"name":"sample.pdf","mimeType":"application/pdf","buffer":b"example"})
+    assert t.get_by_role("button",name="Explore programs",exact=False).is_disabled(), "An unrelated shortcut could send an attachment"
+    upload.set_input_files({"name":"bad.txt","mimeType":"text/plain","buffer":b"invalid"})
+    assert not t.locator(".attachment").count(), "A rejected replacement kept the earlier document"
+    assert t.get_by_role("button",name="Send",exact=True).is_disabled()
+    assert t.locator("footer").get_by_role("alert").is_visible()
+
+def mobile_menu(t):
+    t.set_viewport_size({"width":320,"height":660})
+    t.keyboard.press("Tab")
+    assert t.evaluate("document.activeElement.getBoundingClientRect().x>=0"), "Keyboard focused the hidden menu"
+    menu=t.get_by_role("button",name="Open menu")
+    menu.click()
+    t.keyboard.press("Escape")
+    assert not t.locator("aside.open").count()
+    menu.click()
+    t.get_by_placeholder("Search chats").fill("never-found")
+    assert "No chats" in t.locator("nav").inner_text()
+
+def composer(t):
+    send(t,"Find AI Engineer jobs")
+    assert t.get_by_label("Message",exact=True).evaluate("el=>document.activeElement===el"),"Lost keyboard focus after reply"
+    t.get_by_placeholder("Search chats").fill("never-found")
+    assert "No chats" in t.locator("nav").inner_text()
+    new(t)
+    assert t.get_by_placeholder("Search chats").input_value()==""
+
+def lock_while_refreshing(t):
+    # Simulate a delayed team response, without using a real credential.
+    inflight=[]
+    t.route("**/api/admin",lambda route: route.fulfill(json=[]))
+    t.get_by_text("Insights",exact=True).click()
+    t.get_by_label("Admin password").fill("test-only")
+    t.get_by_role("button",name="Team insights").click()
+    t.get_by_text("Lock",exact=True).wait_for()
+    t.route("**/api/admin",lambda route:inflight.append(route))
+    with t.expect_request("**/api/admin"):
+        t.get_by_text("Refresh",exact=True).click()
+    t.get_by_text("Lock",exact=True).click()
+    inflight.pop().fulfill(json=[])
+    t.wait_for_load_state("networkidle")
+    t.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
+    assert t.get_by_label("Admin password").is_visible(),"An old response reopened locked team data"
+
 if __name__=="__main__":
     failures=[]
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",headless=True)
-        for check in (older,filters,two_tabs,offline_vote,quick_votes):
+        for check in (older,filters,two_tabs,offline_vote,quick_votes,attachment,mobile_menu,composer,lock_while_refreshing):
             ctx=browser.new_context()
             ctx.route("**/api/chat",reply)
             t=ctx.new_page()

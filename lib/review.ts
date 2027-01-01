@@ -4,23 +4,25 @@ export function topicFor(question: string) {
   if (/\b(talent hunt|internships?|stipends?)\b/i.test(question))
     return "Talent hunt";
   if (
-    /\b(prices?|pricing|costs?|fees?|gst|refund\w*|emis?|instal+ments?|payments?|scholarships?)\b/i.test(
+    /\b(prices?|pricing|costs?|fees?|gst|refund\w*|emis?|instal+ments?|payments?|scholarships?|discounts?)\b/i.test(
       question,
     )
   )
     return "Pricing";
   if (/\b(my (?:employment|work) history|resume|cv)\b|résumé/i.test(question))
     return "Résumé";
-  if (/\b(alumni|alumnus|success stor(?:y|ies)|graduates?)\b/i.test(question))
+  if (/\b(alumni|alumnus|success stor(?:y|ies))\b/i.test(question))
     return "Alumni";
   if (
-    /\b(courses?|accelerator|program(?:me)?s?|weeks?|placement|mentorship|cohorts?|curriculum|standard plan)\b/i.test(
+    /\b(courses?|accelerator|program(?:me)?s?|weeks?|placement|mentorship|cohorts?|curriculum|(?:standard|25,?000|20,?060) plan|mock interviews?)\b/i.test(
       question,
     )
   )
     return "Programs";
   if (
-    /\b(founders?|ceo|vijender|contact|email|office|company)\b/i.test(question)
+    /\b(founders?|founded|ceo|vijender|contact|email|office|company)\b/i.test(
+      question,
+    )
   )
     return "Company";
   if (/\b(careers?|fde|skills?|employment|jobs?|roadmap)\b/i.test(question))

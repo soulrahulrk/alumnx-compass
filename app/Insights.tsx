@@ -1,5 +1,5 @@
 import { inferred, byStage } from "../lib/usage";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Metric } from "../lib/types";
 import { ArrowLeft, LockKeyhole, RefreshCw } from "lucide-react";
 import { reviewItems } from "../lib/review";
@@ -46,6 +46,7 @@ export default function Insights({
     [note, status] = useState(""),
     [selected, pick] = useState("");
   const [windowDays, changeWindow] = useState(0);
+  const request = useRef<AbortController | null>(null);
   const all = (data || local).filter(
     (r) => !windowDays || r.time >= Date.now() - windowDays * 86400000,
   );
@@ -61,17 +62,29 @@ export default function Insights({
   }
   const daily = [...grouped.entries()].slice(-7);
   async function unlock() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     status("Loading…");
     try {
       const r = await fetch("/api/admin", {
         headers: { Authorization: "Bearer " + key },
+        signal: controller.signal,
       });
+      if (r.status === 401) {
+        if (!controller.signal.aborted)
+          status("Could not open team analytics. Check your password.");
+        return;
+      }
       if (!r.ok) throw Error();
-      set(await r.json());
+      const latest = await r.json();
+      if (controller.signal.aborted) return;
+      set(latest);
       pick("");
       status("");
     } catch {
-      status("Could not open team analytics. Check your password.");
+      if (!controller.signal.aborted)
+        status("Team analytics are unavailable. Please retry.");
     }
   }
   return (
@@ -102,7 +115,7 @@ export default function Insights({
               onChange={(e) => password(e.target.value)}
             />
           )}
-          <button className="primary">
+          <button className="primary" disabled={note === "Loading…"}>
             {data ? <RefreshCw /> : <LockKeyhole />}
             {data ? "Refresh" : "Team insights"}
           </button>
@@ -110,6 +123,8 @@ export default function Insights({
             <button
               type="button"
               onClick={() => {
+                request.current?.abort();
+                status("");
                 set(undefined);
                 password("");
                 pick("");

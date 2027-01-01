@@ -11,6 +11,27 @@ const jobNoun =
 const documentPhrase =
   /(?:^|\b(?:analy[sz]e|review|scan|read|parse|check|use|using|my|this|the|an?|attached|uploaded|for|on)\s+)(?:(?!(?:based|using|matching|with|for|on|and|to|that)\b)[\w'-]+\s+)*?(?:resume|résumé|cv|profile)(?!\w)/gi;
 
+export function needsProfile(q: string) {
+  return /\b(?:my (?:skills|profile|experience|qualifications)|matching jobs|best matches|this profile|my cv|my resume)\b|résumé/i.test(
+    q,
+  );
+}
+
+// A refinement removes only the named dimension. Keep the other active filters.
+function removedFilter(q: string) {
+  if (/^(?:all locations|any location|anywhere)[.!? ]*$/i.test(q))
+    return location;
+  const field = q.match(
+    /^(?:please )?(?:clear|reset|drop|remove) (?:the |my )?(.+?)(?: filters?)?[.!? ]*$/i,
+  )?.[1];
+  if (!field) return;
+  if (location.test(field) || /^(?:city|locations?)$/i.test(field))
+    return location;
+  if (mode.test(field) || /^(?:work )?mode$/i.test(field)) return mode;
+  if (junior.test(field) || /^(?:experience|seniority)$/i.test(field))
+    return junior;
+}
+
 export function jobRequest(
   q: string,
   previous: string | undefined,
@@ -19,6 +40,13 @@ export function jobRequest(
   prior: string[] = [],
 ) {
   const asks = jobNoun.test(q);
+  if (
+    !file &&
+    /\b(?:did|has|had)\b.+\b(?:get|got|land|landed|find|found|secure|secured)\b.{0,12}\b(?:job|role)\b/i.test(
+      q,
+    )
+  )
+    return;
   const knowledge =
     /\b(guarantee\w*|placement|board|course\w*|accelerator|program(?:me)?s?|hunt|promise\w*|portal|cohort|curriculum|week|classes|fees?|stipends?|refund\w*|emis?|scholarships?|founder|mentor\w*|alumni|what is|what does|what are the differences|what (?:job|role)s? (?:did|does)|which (?:job|role)s? (?:did|does))\b/i.test(
       q,
@@ -28,17 +56,16 @@ export function jobRequest(
       q,
     );
   const replace =
-    /\b(clear|reset|remove) (all )?filters|all locations|any location|start over/i.test(
-      q,
-    );
+    /\b(clear|reset|remove) (?:the |all )?filters?\b|start over/i.test(q);
   const context = !!previous && !file;
+  const remove = context ? removedFilter(q) : undefined;
   const hasFilter = [location, mode, junior].some((r) => r.test(q));
   const repeat = /\b(?:similar|instead|more like|search again)\b/i.test(q);
   if (
     !file &&
     (knowledge ||
       discuss ||
-      (!asks && !(context && (hasFilter || replace || repeat))))
+      (!asks && !(context && (remove || hasFilter || replace || repeat))))
   )
     return;
   if (
@@ -69,7 +96,7 @@ export function jobRequest(
       " ",
     )
     .replace(
-      /\b(?:i am|i['’]m|(?:my )?skills and experience|search again|most relevant|use|cv)\b/gi,
+      /\b(?:i have \d+\+? years? (?:of )?experience|i am|i['’]m|(?:my )?skills and experience|search again|most relevant|use|cv|related to)\b/gi,
       " ",
     )
     .replace(mode, " ")
@@ -89,11 +116,13 @@ export function jobRequest(
     !file &&
     !asks &&
     !replace &&
+    !remove &&
     raw &&
     !/\b(find|show|search|instead|switch to|change to|looking for)\b/i.test(q)
   )
     return;
-  const term = replace || (file && !asks) ? "" : raw;
+  const term = replace || remove || (file && !asks) ? "" : raw;
+  if (!term && !profile && needsProfile(q)) return;
   const query = (
     term ||
     (!file && !byProfile && previous) ||
@@ -102,6 +131,7 @@ export function jobRequest(
   ).slice(0, 65);
   const filters: string[] = [];
   for (const field of [location, mode, junior]) {
+    if (field === remove) continue;
     const value =
       q.match(field)?.[0] ||
       (!replace && context && !term && !byProfile

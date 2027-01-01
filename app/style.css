@@ -567,11 +567,13 @@ th {
 @media (max-width: 940px) {
   aside {
     position: fixed;
+    visibility: hidden;
     inset: 0 auto 0 0;
     z-index: 5;
     transform: translateX(-100%);
   }
   .open {
+    visibility: visible;
     transform: none;
   }
   .mobile,

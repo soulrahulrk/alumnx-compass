@@ -5,7 +5,8 @@ import { analyze, readResume } from "../../../lib/resume";
 import { search } from "../../../lib/jobs";
 import { blocked, save } from "../../../lib/events";
 import type { Stage, Metric, Reply, Job } from "../../../lib/types";
-import { jobRequest } from "../../../lib/intent";
+import { jobRequest, needsProfile } from "../../../lib/intent";
+import { listingAnswer, listingSnapshot } from "../../../lib/listings";
 import { price } from "../../../lib/usage";
 import { issueFor, topicFor } from "../../../lib/review";
 import { validateEdits } from "../../../lib/profile";
@@ -18,6 +19,7 @@ const input = z.object({
   revised: z.boolean().optional(),
   filters: z.array(z.string().max(32)).max(3).default([]),
   previous: z.string().max(100).optional(),
+  listings: listingSnapshot.optional().catch(undefined),
 });
 const error = (message: string, status = 400) =>
   Response.json({ error: message }, { status });
@@ -70,6 +72,7 @@ export async function POST(req: Request) {
     | "query"
     | "filters"
   >;
+  let unrelatedFile = false;
   if (file instanceof File) {
     const text = await readResume(file).catch(() => "");
     if (!text)
@@ -83,7 +86,9 @@ export async function POST(req: Request) {
       ms: Date.now() - time,
     });
     try {
-      profile = await analyze(text, stages);
+      const extracted = await analyze(text, stages);
+      if (extracted) profile = extracted;
+      else unrelatedFile = true;
     } catch {
       return error(
         "Résumé analysis is unavailable. Please retry shortly.",
@@ -101,11 +106,46 @@ export async function POST(req: Request) {
           file instanceof File,
           parsed.data.filters,
         );
-  if (
+  const explanation =
+    !file && !revised && previous
+      ? listingAnswer(q, parsed.data.listings)
+      : undefined;
+  if (unrelatedFile) {
+    category = "Upload help";
+    result = {
+      answer:
+        "I couldn’t identify a résumé in that file. I skipped the job search. Try a document with your skills, education and project or work experience.",
+      mode: "Document check",
+      sources: [],
+      gap: false,
+      mood: await sentiment(redact(q) || "Uploaded a document.", stages),
+    };
+  } else if (explanation) {
+    category = "Job comparison";
+    stages.push({
+      name: "Listing review",
+      input: 0,
+      output: 0,
+      ms: Date.now() - time,
+    });
+    result = {
+      answer: explanation,
+      mode: "Latest job results",
+      sources: [],
+      gap: false,
+      mood: await sentiment(
+        history.slice(-1500) + "\nUser: " + redact(q),
+        stages,
+      ),
+    };
+  } else if (
     !file &&
     !profile &&
-    /\b(resume|cv)\b|résumé/i.test(q) &&
-    /review|upload|match|analy[sz]e|attached|check|based on/i.test(q)
+    ((/\b(resume|cv)\b|résumé/i.test(q) &&
+      /review|upload|match|analy[sz]e|attached|check|based on/i.test(q)) ||
+      (!intent &&
+        needsProfile(q) &&
+        /\b(jobs?|roles?|matches|openings?)\b/i.test(q)))
   ) {
     category = "Résumé";
     result = {
@@ -134,7 +174,8 @@ export async function POST(req: Request) {
         );
     try {
       const response = await search(query, profile, filters, explicitRole);
-      jobs = response.jobs;
+      const limit = q.match(/\b(?:top|first)\s+([1-6])\b/i)?.[1];
+      jobs = limit ? response.jobs.slice(0, Number(limit)) : response.jobs;
       message = jobs.length
         ? "I found " +
           jobs.length +
@@ -155,6 +196,15 @@ export async function POST(req: Request) {
         : "No matching listings in the returned results for " +
           [query, filter].filter(Boolean).join(" · ") +
           ". Try another role or a broader location.";
+      if (response.broader && jobs.length) {
+        message =
+          "The portal returned no listings for “" +
+          query +
+          "”. These are related results for “" +
+          response.broader +
+          "”, which can also match job descriptions.\n\n" +
+          message;
+      }
       if (response.partial) {
         searchIssue = "partial";
         message +=
@@ -183,6 +233,11 @@ export async function POST(req: Request) {
     };
   } else {
     result = await answer(redact(q), history, profile, stages);
+    if (result.mode === "Verified lookup") {
+      const page = result.sources[0]?.page;
+      if (page === 16 || page === 17) category = "Talent hunt";
+      if (page === 14 || page === 15) category = "Alumni";
+    }
   }
   const cost = price(stages);
   const metric: Metric = {

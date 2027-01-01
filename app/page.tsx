@@ -228,13 +228,29 @@ export default function Home() {
   const [info, show] = useState(false);
   const votes = useRef(new Map<string, Promise<void>>());
   const upload = useRef<HTMLInputElement>(null),
+    composer = useRef<HTMLTextAreaElement>(null),
+    menu = useRef<HTMLButtonElement>(null),
     scroll = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(false);
+  const matches = threads.filter((t) =>
+    t.turns.some((m) =>
+      (m.question + " " + m.answer)
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    ),
+  );
   const turns = threads.find((t) => t.id === active)?.turns || [],
     usage = totals(turns);
   const latestProfile = turns.findLast(
     (t) => t.category === "Résumé" && t.profile,
   )?.id;
   const latestSearch = turns.findLast((t) => t.query);
+  useEffect(() => {
+    if (!pending && returnFocus.current) {
+      returnFocus.current = false;
+      if (!panel && !dash) composer.current?.focus({ preventScroll: true });
+    }
+  }, [pending, panel, dash]);
   useEffect(() => {
     const box = scroll.current;
     if (!box) return;
@@ -246,6 +262,7 @@ export default function Home() {
     select(id);
     toggle(false);
     type("");
+    filter("");
     attach(undefined);
     warn("");
     show(false);
@@ -283,7 +300,7 @@ export default function Home() {
           ].join(" "),
         )
         .join("; ") || "");
-    const history = updated ? "" : turns.map(context).join("\n");
+    const history = updated || file ? "" : turns.map(context).join("\n");
     form.set(
       "data",
       JSON.stringify({
@@ -296,10 +313,16 @@ export default function Home() {
         profile: updated ?? turns.at(-1)?.profile,
         revised: !!updated,
         previous: updated ? undefined : latestSearch?.query,
+        listings:
+          updated || file
+            ? undefined
+            : latestSearch?.jobs?.map(({ url, reason, ...listing }) => listing),
         filters: updated ? undefined : latestSearch?.filters,
       }),
     );
     if (file) form.set("file", file);
+    returnFocus.current =
+      !updated && !window.matchMedia("(pointer: coarse)").matches;
     wait(label);
     warn("");
     if (!updated) type("");
@@ -380,7 +403,17 @@ export default function Home() {
       />
     );
   return (
-    <main>
+    <main
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          show(false);
+          if (panel) {
+            toggle(false);
+            menu.current?.focus();
+          }
+        }
+      }}
+    >
       {panel && (
         <button
           className="shade"
@@ -409,40 +442,38 @@ export default function Home() {
         </label>
         <h4>Recent chats</h4>
         <nav>
-          {!threads.length && <p>Your conversations will appear here.</p>}
-          {threads
-            .filter((t) =>
-              t.turns.some((m) =>
-                (m.question + " " + m.answer)
-                  .toLowerCase()
-                  .includes(query.toLowerCase()),
-              ),
-            )
-            .map((t) => (
-              <div
-                className={t.id === active ? "thread current" : "thread"}
-                key={t.id}
+          {!matches.length && (
+            <p role="status">
+              {query.trim()
+                ? "No chats match your search."
+                : "Your conversations will appear here."}
+            </p>
+          )}
+          {matches.map((t) => (
+            <div
+              className={t.id === active ? "thread current" : "thread"}
+              key={t.id}
+            >
+              <button disabled={!!pending} onClick={() => open(t.id)}>
+                <MessageSquare />
+                <span>{t.turns[0].question}</span>
+              </button>
+              <button
+                disabled={!!pending}
+                title="Delete chat"
+                onClick={() => {
+                  if (
+                    confirm("Remove this chat and profile from this browser?")
+                  ) {
+                    void update((old) => old.filter((x) => x.id !== t.id));
+                    if (active === t.id) open("");
+                  }
+                }}
               >
-                <button disabled={!!pending} onClick={() => open(t.id)}>
-                  <MessageSquare />
-                  <span>{t.turns[0].question}</span>
-                </button>
-                <button
-                  disabled={!!pending}
-                  title="Delete chat"
-                  onClick={() => {
-                    if (
-                      confirm("Remove this chat and profile from this browser?")
-                    ) {
-                      void update((old) => old.filter((x) => x.id !== t.id));
-                      if (active === t.id) open("");
-                    }
-                  }}
-                >
-                  <Trash2 />
-                </button>
-              </div>
-            ))}
+                <Trash2 />
+              </button>
+            </div>
+          ))}
         </nav>
         <button
           className="side"
@@ -464,7 +495,9 @@ export default function Home() {
         <header>
           <button
             className="mobile"
+            ref={menu}
             aria-label="Open menu"
+            aria-expanded={panel}
             onClick={() => toggle(true)}
           >
             <Menu />
@@ -517,6 +550,7 @@ export default function Home() {
                 {prompts.map(({ title, hint, icon: Icon, q }) => (
                   <button
                     key={title}
+                    disabled={!!q && !!file}
                     onClick={() => (q ? send(q) : upload.current?.click())}
                   >
                     <span>
@@ -565,7 +599,11 @@ export default function Home() {
               {file.name}
               <button
                 aria-label="Remove upload"
-                onClick={() => attach(undefined)}
+                disabled={!!pending}
+                onClick={() => {
+                  attach(undefined);
+                  warn("");
+                }}
               >
                 <X />
               </button>
@@ -588,6 +626,7 @@ export default function Home() {
                 e.target.value = "";
                 if (!f) return;
                 if (f.size > 3000000 || !/\.(pdf|docx?)$/i.test(f.name)) {
+                  attach(undefined);
                   warn("Choose a PDF, DOC or DOCX under 3 MB.");
                   return;
                 }
@@ -604,6 +643,7 @@ export default function Home() {
               <Paperclip />
             </button>
             <textarea
+              ref={composer}
               aria-label="Message"
               rows={1}
               maxLength={1200}

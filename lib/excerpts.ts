@@ -8,14 +8,30 @@ const ignore = new Set(
   ),
 );
 export function passage(text: string, question: string, answer: string) {
-  const week = answer.match(/^Week ([1-6])\b/i)?.[1];
-  if (week) {
-    const section = text
-      .split(/\n(?=Week\n[1-6]\n)|\nThe weekly projects/)
-      .find((s) => s.startsWith("Week\n" + week + "\n"));
-    if (section) return section;
+  const weeks = [...answer.matchAll(/^Week ([1-6]) ·/gm)].map((m) =>
+    Number(m[1]),
+  );
+  if (weeks.length) {
+    const start = text.indexOf("Week\n" + Math.min(...weeks) + "\n");
+    const last = Math.max(...weeks);
+    const end = text.indexOf(
+      last === 6 ? "\nThe weekly projects" : "\nWeek\n" + (last + 1) + "\n",
+    );
+    if (start >= 0 && end > start) return text.slice(start, end);
   }
   const sections: [boolean, RegExp][] = [
+    [
+      /mock interviews?/i.test(question),
+      /The two plans\n[\s\S]*?(?=\nAn honest note)/,
+    ],
+    [
+      /8:30 to 9 PM IST/.test(answer),
+      /Mentoring during the hunt\n[\s\S]*?(?=\nWhy join)/,
+    ],
+    [
+      /final deadline/i.test(answer) && /paid two-month/i.test(answer),
+      /3 Jan 2027\n[\s\S]*?All three are mandatory\./,
+    ],
     [
       /guarantee|assured/i.test(question),
       /An honest note on jobs\n[\s\S]*?(?=\n3\.2)/,
