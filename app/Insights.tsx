@@ -82,11 +82,6 @@ export default function Insights({
         headers: { Authorization: "Bearer " + key },
         signal: controller.signal,
       });
-      if (r.status === 429) {
-        if (!controller.signal.aborted)
-          status("Too many requests. Please try again in a minute.");
-        return;
-      }
       if (r.status === 401) {
         if (!controller.signal.aborted)
           status("Could not open team analytics. Check your password.");

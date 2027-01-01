@@ -17,47 +17,22 @@ export function admin(request: Request) {
   );
 }
 const limits = new Map<string, { start: number; n: number }>();
-// The project firewall counts all API requests across instances. These
-// narrower per-process limits also work in local development.
-export function retryAfter(req: Request, now = Date.now()) {
+export function blocked(req: Request) {
   const ip =
     req.headers.get("x-real-ip") ||
     req.headers.get("x-forwarded-for") ||
     "local";
-  const bucket =
-    new URL(req.url).pathname !== "/api/admin"
-      ? "chat"
-      : req.method === "GET"
-        ? "team"
-        : "rating";
-  const key = bucket + ":" + ip;
-  // Entries are ordered by window start. Retire stale entries and bound memory.
-  for (const [k, v] of limits) {
-    if (now - v.start < 60000) break;
-    limits.delete(k);
-  }
+  const key =
+    (new URL(req.url).pathname === "/api/admin" ? "rating:" : "chat:") + ip;
+  const now = Date.now();
+  if (limits.size > 5000)
+    for (const [k, v] of limits) if (now - v.start > 60000) limits.delete(k);
   let entry = limits.get(key);
-  if (!entry) {
-    if (limits.size >= 5000) limits.delete(limits.keys().next().value!);
+  if (!entry || now - entry.start > 60000) {
     entry = { start: now, n: 0 };
     limits.set(key, entry);
   }
-  if (++entry.n <= (bucket === "team" ? 10 : 25)) return 0;
-  return Math.max(1, Math.ceil((entry.start + 60000 - now) / 1000));
-}
-export function rateLimit(req: Request) {
-  const seconds = retryAfter(req);
-  if (seconds)
-    return Response.json(
-      { error: "Too many requests. Please try again in a minute." },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": String(seconds),
-          "Cache-Control": "no-store",
-        },
-      },
-    );
+  return ++entry.n > 25;
 }
 function path(time: number, id: string) {
   return "events/" + (9999999999999 - time) + "-" + id + ".json";

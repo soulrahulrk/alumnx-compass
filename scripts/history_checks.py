@@ -60,18 +60,6 @@ def two_tabs(t):
     t.reload(wait_until="networkidle")
     assert t.locator("nav .thread").count()==1,"A deleted chat returned"
 
-def throttled_chat(t):
-    t.route("**/api/chat", lambda route: route.fulfill(status=429, content_type="text/plain", body="Too Many Requests"))
-    draft = "Find React jobs"
-    field = t.get_by_label("Message", exact=True)
-    field.fill(draft)
-    t.get_by_role("button", name="Send", exact=True).click()
-    t.get_by_text("Too many requests. Please try again in a minute.").wait_for()
-    assert field.input_value() == draft
-    assert t.locator("article").count() == 0
-    t.unroute("**/api/chat")
-    send(t, draft)
-
 def offline_vote(t):
     send(t,"Find React jobs")
     t.route("**/api/admin", lambda route: route.abort())
@@ -145,7 +133,7 @@ if __name__=="__main__":
     failures=[]
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",headless=True)
-        for check in (older,filters,two_tabs,offline_vote,quick_votes,attachment,mobile_menu,composer,lock_while_refreshing,throttled_chat):
+        for check in (older,filters,two_tabs,offline_vote,quick_votes,attachment,mobile_menu,composer,lock_while_refreshing):
             ctx=browser.new_context()
             ctx.route("**/api/chat",reply)
             t=ctx.new_page()

@@ -1,8 +1,6 @@
-import { admin, rateLimit, overview, vote } from "../../../lib/events";
+import { admin, blocked, overview, vote } from "../../../lib/events";
 import { z } from "zod";
 export async function GET(req: Request) {
-  const limited = rateLimit(req);
-  if (limited) return limited;
   if (!admin(req))
     return Response.json({ error: "Access denied" }, { status: 401 });
   const data = await overview().catch(() => null);
@@ -13,8 +11,7 @@ export async function GET(req: Request) {
   });
 }
 export async function POST(req: Request) {
-  const limited = rateLimit(req);
-  if (limited) return limited;
+  if (blocked(req)) return new Response(null, { status: 429 });
   const parsed = z
     .object({
       id: z.uuid(),
