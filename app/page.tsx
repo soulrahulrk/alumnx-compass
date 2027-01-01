@@ -98,7 +98,7 @@ function Message({
             edit={
               currentProfile
                 ? (profile) =>
-                    send("Updated profile · refresh job matches", profile)
+                  send("Updated profile · refresh job matches", profile)
                 : undefined
             }
           />
@@ -474,11 +474,11 @@ export default function Home() {
         t.id !== turn.chat
           ? t
           : {
-              ...t,
-              turns: t.turns.map((m) =>
-                m.id === turn.id ? { ...m, feedback } : m,
-              ),
-            },
+            ...t,
+            turns: t.turns.map((m) =>
+              m.id === turn.id ? { ...m, feedback } : m,
+            ),
+          },
       ),
     );
     // Keep rapid changes in order so the last selection also wins on the server.
@@ -878,7 +878,6 @@ export default function Home() {
             <button
               className="send"
               aria-label={file && !pending ? "Share & match" : "Send"}
-              aria-describedby={file ? "resume-notice" : undefined}
               disabled={!!pending || loadingSample || (!q.trim() && !file)}
             >
               {file && !pending ? (
@@ -891,18 +890,7 @@ export default function Home() {
               )}
             </button>
           </form>
-          {file ? (
-            <small id="resume-notice">
-              Use your own or a fictional résumé.{" "}
-              {file.name.toLowerCase().endsWith(".pdf") &&
-                "English scans up to 3 pages. "}
-              NVIDIA gets the text and Alumnx Jobs gets your profile.{" "}
-              <strong>
-                Our team saves the file for 7 days to test matching.
-              </strong>{" "}
-              {enterProfile}
-            </small>
-          ) : !welcome &&
+          {!file && !welcome &&
             !turns.at(-1)?.profile &&
             !pending &&
             (turns.at(-1)?.query ||
