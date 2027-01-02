@@ -71,7 +71,7 @@ def offline_vote(t):
 def quick_votes(t):
     send(t,"Find React jobs")
     def save(route):
-        route.fulfill(json={"saved":True})
+        route.fulfill(json=[] if route.request.method=="GET" else {"saved":True})
     t.route("**/api/admin",save)
     t.get_by_role("button",name="Happy",exact=True).click()
     t.get_by_role("button",name="Not happy",exact=True).click()
@@ -110,30 +110,20 @@ def composer(t):
     new(t)
     assert t.get_by_placeholder("Search chats").input_value()==""
 
-def lock_while_refreshing(t):
-    # Simulate a delayed team response, without using a real credential.
-    inflight=[]
+def public_team_insights(t):
     t.route("**/api/admin",lambda route: route.fulfill(json=[]))
     t.get_by_text("Insights",exact=True).click()
-    t.get_by_role("button",name="Team insights").click()
-    t.get_by_label("Admin password").fill("test-only")
-    t.get_by_role("button",name="Unlock").click()
-    t.get_by_text("Lock",exact=True).wait_for()
-    t.route("**/api/admin",lambda route:inflight.append(route))
-    with t.expect_request("**/api/admin"):
-        t.get_by_text("Refresh",exact=True).click()
-    t.get_by_text("Lock",exact=True).click()
-    inflight.pop().fulfill(json=[])
-    t.wait_for_load_state("networkidle")
-    t.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
-    assert t.get_by_role("button",name="Team insights").is_visible(),"An old response reopened locked team data"
-    assert not t.get_by_label("Admin password").is_visible()
+    t.get_by_text("Team activity",exact=False).wait_for()
+    assert not t.get_by_label("Admin password").count()
+    t.goto(URL+"/admin",wait_until="networkidle")
+    assert t.get_by_role("heading",name="Admin insights").is_visible()
+    assert t.get_by_text("Team activity",exact=False).is_visible()
 
 if __name__=="__main__":
     failures=[]
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",headless=True)
-        for check in (older,filters,two_tabs,offline_vote,quick_votes,attachment,mobile_menu,composer,lock_while_refreshing):
+        for check in (older,filters,two_tabs,offline_vote,quick_votes,attachment,mobile_menu,composer,public_team_insights):
             ctx=browser.new_context()
             ctx.route("**/api/chat",reply)
             t=ctx.new_page()

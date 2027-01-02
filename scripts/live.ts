@@ -62,13 +62,7 @@ async function run() {
   assert.equal(stipend.query, undefined);
   assert.equal(stipend.category, "Talent hunt");
   console.log("PASS guide prompt, policy gaps and unrelated follow-ups");
-  const wrong = await fetch(url + "/api/admin", {
-    headers: { Authorization: "Bearer incorrect" },
-  });
-  assert.equal(wrong.status, 401);
-  const response = await fetch(url + "/api/admin", {
-    headers: { Authorization: "Bearer " + process.env.ADMIN_PASSWORD },
-  });
+  const response = await fetch(url + "/api/admin");
   assert.equal(response.status, 200);
   const rows: Metric[] = await response.json();
   assert.ok(rows.some((x) => x.chat === chat && x.count > 0));

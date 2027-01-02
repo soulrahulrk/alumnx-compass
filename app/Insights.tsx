@@ -1,7 +1,7 @@
 import { inferred, byStage, byConversation } from "../lib/usage";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Metric, Turn } from "../lib/types";
-import { ArrowLeft, ArrowUpRight, LockKeyhole, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, RefreshCw } from "lucide-react";
 import { reviewItems } from "../lib/review";
 import SavedCopies from "./SavedCopies";
 export function totals(rows: Metric[]) {
@@ -39,16 +39,16 @@ export default function Insights({
   local,
   back,
   reopen,
+  standalone = false,
 }: {
   local: Turn[];
   back: () => void;
   reopen: (id: string) => void;
+  standalone?: boolean;
 }) {
   const [data, set] = useState<Metric[]>(),
-    [key, password] = useState(""),
     [note, status] = useState(""),
     [selected, pick] = useState("");
-  const [login, openLogin] = useState(false);
   const [windowDays, changeWindow] = useState(0);
   const request = useRef<AbortController | null>(null);
   const all = (data || local).filter(
@@ -73,21 +73,16 @@ export default function Insights({
     grouped.get(day)!.push(r);
   }
   const daily = [...grouped.entries()].slice(-7);
-  async function unlock() {
+  const load = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     status("Loading…");
     try {
       const r = await fetch("/api/admin", {
-        headers: { Authorization: "Bearer " + key },
+        cache: "no-store",
         signal: controller.signal,
       });
-      if (r.status === 401) {
-        if (!controller.signal.aborted)
-          status("Could not open team analytics. Check your password.");
-        return;
-      }
       if (!r.ok) throw Error();
       const latest = await r.json();
       if (controller.signal.aborted) return;
@@ -98,7 +93,11 @@ export default function Insights({
       if (!controller.signal.aborted)
         status("Team analytics are unavailable. Please retry.");
     }
-  }
+  }, []);
+  useEffect(() => {
+    void load();
+    return () => request.current?.abort();
+  }, [load]);
   return (
     <div className="insights" role="main">
       <div className="wrap">
@@ -107,60 +106,39 @@ export default function Insights({
         </button>
         <div className="insightsHead">
           <div>
-            <h1>Insights</h1>
+            <h1>{standalone ? "Admin insights" : "Insights"}</h1>
             <p>
-              {data
-                ? "Team activity · latest 100 responses · new entries may take a few seconds"
-                : "Your activity · this browser"}
+              {standalone
+                ? data
+                  ? "Team activity · latest 100 responses · new entries may take a few seconds"
+                  : note || "Loading public team activity…"
+                : data
+                  ? "Team activity · latest 100 responses · new entries may take a few seconds"
+                  : "Your activity · this browser"}
             </p>
           </div>
           <div className="teamAccess">
-            {!login && !data ? (
-              <button className="signIn" onClick={() => openLogin(true)}>
-                <LockKeyhole /> Team insights
-              </button>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  unlock();
-                }}
-              >
-                {!data && (
-                  <input
-                    autoFocus
-                    type="password"
-                    placeholder="Admin password"
-                    aria-label="Admin password"
-                    required
-                    value={key}
-                    onChange={(e) => password(e.target.value)}
-                  />
-                )}
-                <button className="primary" disabled={note === "Loading…"}>
-                  {data ? <RefreshCw /> : <LockKeyhole />}
-                  {data ? "Refresh" : "Unlock"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    request.current?.abort();
-                    status("");
-                    set(undefined);
-                    openLogin(false);
-                    password("");
-                    pick("");
-                  }}
-                >
-                  {data ? "Lock" : "Cancel"}
-                </button>
-              </form>
-            )}
+            <button
+              className="primary"
+              disabled={note === "Loading…"}
+              onClick={() => void load()}
+            >
+              <RefreshCw /> Refresh
+            </button>
             <small role="status">{note}</small>
           </div>
         </div>
-        {!data && <SavedCopies />}
-        {!local.length && !data ? (
+        {!standalone && !data && <SavedCopies />}
+        {!data && note === "Loading…" ? (
+          <section className="emptyActivity" aria-live="polite">
+            <h2>Loading team activity…</h2>
+          </section>
+        ) : !data && note ? (
+          <section className="emptyActivity" role="status">
+            <h2>Team activity is unavailable</h2>
+            <p>{note}</p>
+          </section>
+        ) : !local.length && !data ? (
           <section className="emptyActivity">
             <h2>No chats on this device yet</h2>
             <p>

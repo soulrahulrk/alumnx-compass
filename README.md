@@ -2,7 +2,7 @@
 
 [Try Compass](https://alumnx-compass-two.vercel.app) · [Architecture PDF](docs/architecture.pdf) · [Previous evaluation before Gemini](docs/evaluation.txt)
 
-Compass answers questions from the Alumnx overview, extracts a candidate profile from a résumé, and ranks real opportunities retrieved through Alumnx Jobs MCP. Open **Insights** for the activity of the current browser. No sign-in is required to test the main flow.
+Compass answers questions from the Alumnx overview, extracts a candidate profile from a résumé, and ranks real opportunities retrieved through Alumnx Jobs MCP. Open **Insights** for this browser’s activity or visit `/admin` for the public team dashboard. Neither page asks visitors to sign in.
 
 ## Two-minute walkthrough
 
@@ -11,7 +11,7 @@ To test without personal data, choose **Attach sample PDF** on the home screen, 
 1. Select **Explore programs**. Open the page 7 excerpt, then the full page. Ask “Does that guarantee a job?” and “Can I pay by EMI?”.
 2. Upload a fictional PDF, DOCX or DOC up to 3 MB. Clear, image-only English PDFs of up to three pages support automatic OCR. Click the profile heading to check the extracted qualifications and skills. Choose **Edit profile** and correct a skill or target role. **Refresh matches** starts a new search without re-uploading the document. This clears search filters and preserves previous results.
 3. The first two ranked matches appear immediately. Use **Show more jobs** to reveal the remaining listings. Select **Compare jobs** when two or more roles are available. Change either selection, expand **Fit** to review matched skills, gaps and points, and check a listing on Alumnx. Try “Remote only” or “Which skills am I missing?”. Reload to resume the conversation.
-4. Rate one response. In **Insights**, filter by chat and inspect **Needs attention** for the EMI question. Compare explicit feedback to inferred sentiment and check the cost per interaction. Open **Details** below an answer for its token usage and cost. **Usage** at the top of the chat shows conversation totals. Team analytics require **Insights → Team insights → Unlock** and the private admin password. Reviewers can use all three core features without it.
+4. Rate one response. In **Insights**, filter by chat and inspect **Needs attention** for the EMI question. Compare explicit feedback to inferred sentiment and check the cost per interaction. Open **Details** below an answer for its token usage and cost. **Usage** at the top of the chat shows conversation totals. Public team analytics are available at `/admin`.
 
 ## How a request moves through Compass
 
@@ -30,13 +30,12 @@ node -e "require('fs').copyFileSync('.env.example','.env.local',1)"
 
 Populate the local environment file. Never commit this file. The npm postinstall step copies the locked PDF and English OCR assets into `public/ocr`. If install scripts are disabled, run `node scripts/ocr-assets.mjs` before starting or building the app.
 
-| Variable | Purpose |
-| --- | --- |
-| GEMINI_FDE_TALENT_HUNT_KEY | Server-only organizer key for Gemini 3.1 Flash-Lite via the [Alumnx gateway](https://github.com/alumnx-ai-labs/fde-talent-hunt-key-instructions) |
-| ALUMNX_MCP_URL | Personal URL from Alumnx Jobs → Connect through MCP |
-| ADMIN_PASSWORD | Long random password for team insights, minimum 16 characters |
-| BLOB_READ_WRITE_TOKEN | Private Vercel Blob storage. Optional in local development |
-| INPUT_USD_PER_MILLION, OUTPUT_USD_PER_MILLION | Optional rate overrides |
+| Variable                                      | Purpose                                                                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GEMINI_FDE_TALENT_HUNT_KEY                    | Server-only organizer key for Gemini 3.1 Flash-Lite via the [Alumnx gateway](https://github.com/alumnx-ai-labs/fde-talent-hunt-key-instructions) |
+| ALUMNX_MCP_URL                                | Personal URL from Alumnx Jobs → Connect through MCP                                                                                              |
+| BLOB_READ_WRITE_TOKEN                         | Private Vercel Blob storage. Optional in local development                                                                                       |
+| INPUT_USD_PER_MILLION, OUTPUT_USD_PER_MILLION | Optional rate overrides                                                                                                                          |
 
 ```sh
 npm run dev
@@ -62,10 +61,10 @@ For a dedicated test deployment, configure server-only `COMPASS_SAVE_URL`, `COMP
 - **Matching.** A résumé search and a keyword search run concurrently. Explicit role changes use keyword results to avoid mixing unrelated recommendations. Merge duplicate listings by portal URL and combine supported location, entry-level eligibility and work-mode filters before ranking up to six jobs. The heuristic awards up to 35 points for coverage, 25 for skill evidence, 20 for title overlap and 20 for entry-level compatibility. Senior roles receive a 45-point penalty for junior profiles. Scores describe observed overlap and cannot predict hiring. Sparse listings can distort scores. Skill gaps refer only to the extracted profile.
 - **Search follow-ups.** “Remove the remote filter” keeps the city and experience filters. “Clear filters” removes all three. For an empty keyword search like “React developer,” Compass retries once using the recognized technology. It checks titles and available skill evidence before ranking. If no listing confirms React, it shows at most three related development roles with an explicit warning. React Native alone does not qualify as web React.
 - **Explaining results.** The browser sends the latest six or fewer job summaries in their displayed order. A bounded, validated snapshot lets Compass answer common questions about specific listings, scores and skill gaps without re-running the search. These explanations use the saved results, which may change on the portal. The only model call for this path is sentiment classification.
-- **Analytics.** Private Blob stores pseudonymous response metrics, feedback and stage timings without raw questions, chat text or files. The admin view is limited to the latest 100 responses. Without Blob, local metrics are process-local. Message ratings and model sentiment are independent. A response without a vote is excluded from the satisfaction denominator. If sentiment inference fails, no inferred vote is counted. Per-stage costs are unavailable for older stored events.
+- **Analytics.** Private Blob stores pseudonymous response metrics, feedback and stage timings without raw questions, chat text or files. The public admin view is limited to the latest 100 responses. Without Blob, local metrics are process-local. Message ratings and model sentiment are independent. A response without a vote is excluded from the satisfaction denominator. If sentiment inference fails, no inferred vote is counted. Per-stage costs are unavailable for older stored events.
 - **Cost.** Each new model stage records the Gemini token counts, including thinking tokens in output. The estimate uses [Google’s standard text rates](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) of $0.25 per million input tokens and $1.50 per million output tokens. Local retrieval and parsing use zero model tokens. Hosting and any portal costs are excluded. A test asking what the capacitor project solved used 761 input and 80 output tokens ($0.00031025 estimated, $0.000311 reported by Alumnx).
 - **Credit protection.** Before each generation the server checks the organizer’s `/v1/usage` balance. At $0.10 remaining or below, or when the check fails, Compass uses local fallbacks and skips model sentiment. This is a soft reserve because concurrent requests may see the same balance. The server caps generation at 64 tokens for sentiment and 850 otherwise. There are no automatic paid retries or alternate model providers. Live evaluations use credit. The automated test suite uses mocks.
-- **Boundaries.** Type validation, file constraints, an in-process request limit and private server secrets are designed for a challenge demo. For wider rollout add distributed quotas, account authentication, malware scanning, storage retention rules and monitoring. The admin password should stay with the operator.
+- **Boundaries.** Team metrics are intentionally public and contain pseudonymous chat IDs, feedback, categories, token counts, timings, and estimated costs. Raw chat text, profiles and uploaded files are not included in the metrics API. The dashboard is intended for this challenge demo. For wider rollout, add distributed quotas, account authentication and monitoring if team metrics become private.
 
 ## Verification
 
@@ -96,8 +95,6 @@ The evaluation uses live inference and can consume credits. The 30 cases check e
 
 For optional Python tools install dependencies with `python -m pip install -r scripts/requirements.txt` and use a local Chrome installation. Run `python scripts/history_checks.py http://localhost:3217` against a local server to test reloads, tabs, stale controls and failed feedback requests with simulated replies. Run `python scripts/smoke.py https://alumnx-compass-two.vercel.app` for a live browser test that creates synthetic interactions and votes. On Windows with Segoe UI, Georgia and Consolas fonts, use `python scripts/diagram.py` to render the architecture and `python scripts/ingest.py` to rebuild the index from the original overview in Downloads.
 
-
-
 ### Additional acceptance checks
 
 Run `python scripts/layout_checks.py http://localhost:3217` to check the welcome screen, keyboard controls and Insights at 12 desktop and mobile sizes. The fonts ship with the application. No external font request or model call is needed for this check.
@@ -110,7 +107,7 @@ Run `python scripts/upload_checks.py http://localhost:3217` to exercise unreadab
 
 The conversation summary uses the most recently rated response in each chat within the selected time range. Where there is no rating it shows the most recent available AI estimate. Stage calls count recorded stage executions. Only this browser's own Insights view can reopen saved conversations. Team Insights uses anonymous chat identifiers and cannot display chat content.
 
-Run `node --env-file=.env.local --import tsx scripts/live.ts http://localhost:3217` against your own server running on port 3217. This test uses a fictional profile, exercises Word parsing and filters, and checks the protected metrics endpoint with your local admin password. Only target a server you control. Run `npm start -- -p 3217` after the production build.
+Run `node --env-file=.env.local --import tsx scripts/live.ts http://localhost:3217` against your own server running on port 3217. This test uses a fictional profile, exercises Word parsing and filters, and checks the public metrics endpoint. Only target a server you control. Run `npm start -- -p 3217` after the production build.
 
 ### Known limitations
 

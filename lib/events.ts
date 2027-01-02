@@ -1,21 +1,7 @@
 import { put, get, list } from "@vercel/blob";
 import type { Metric, Mood } from "./types";
-import { timingSafeEqual } from "node:crypto";
 const local = new Map<string, Metric>();
 const cloud = () => !!process.env.BLOB_READ_WRITE_TOKEN;
-export function admin(request: Request) {
-  if (!request.headers.get("authorization")?.startsWith("Bearer "))
-    return false;
-  const expected = Buffer.from(process.env.ADMIN_PASSWORD?.trim() || "");
-  const actual = Buffer.from(
-    request.headers.get("authorization")?.slice(7) || "",
-  );
-  return (
-    expected.length >= 16 &&
-    expected.length === actual.length &&
-    timingSafeEqual(expected, actual)
-  );
-}
 const limits = new Map<string, { start: number; n: number }>();
 export function blocked(req: Request) {
   const ip =

@@ -1,8 +1,6 @@
-import { admin, blocked, overview, vote } from "../../../lib/events";
+import { blocked, overview, vote } from "../../../lib/events";
 import { z } from "zod";
 export async function GET(req: Request) {
-  if (!admin(req))
-    return Response.json({ error: "Access denied" }, { status: 401 });
   const data = await overview().catch(() => null);
   if (!data)
     return Response.json({ error: "Analytics unavailable" }, { status: 503 });
