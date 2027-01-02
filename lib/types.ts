@@ -1,6 +1,7 @@
 export type Mood = "Happy" | "Neutral" | "Not happy";
 export type Stage = {
   name: string;
+  model?: string;
   limited?: boolean;
   recovery?: "timeout" | "format" | "provider";
   input: number;

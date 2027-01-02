@@ -6,8 +6,8 @@ function rate(s: string | undefined, defaultPrice: number) {
     : defaultPrice;
 }
 export function price(stages: Stage[]) {
-  const input = rate(process.env.INPUT_USD_PER_MILLION, 0.05);
-  const output = rate(process.env.OUTPUT_USD_PER_MILLION, 0.16);
+  const input = rate(process.env.INPUT_USD_PER_MILLION, 0.25);
+  const output = rate(process.env.OUTPUT_USD_PER_MILLION, 1.5);
   for (const s of stages) s.cost = (s.input * input + s.output * output) / 1e6;
   return stages.reduce((n, s) => n + (s.cost || 0), 0);
 }

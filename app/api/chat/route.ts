@@ -176,7 +176,7 @@ export async function POST(req: Request) {
       mode: "Upload help",
       mood: await sentiment(redact(q), stages),
       answer:
-        "Use the paperclip to attach your own or a fictional résumé (PDF, DOCX or DOC up to 3 MB), then press Share & match. I can also read clear English scans of up to 3 PDF pages.",
+        "Use the paperclip to attach a fictional résumé (PDF, DOCX or DOC up to 3 MB), then press Share & match. I can also read clear English scans of up to 3 PDF pages.",
       sources: [],
       gap: false,
     };

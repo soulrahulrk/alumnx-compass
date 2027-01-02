@@ -419,7 +419,7 @@ def overview():
         123,
         "search",
         "Check evidence",
-        ["Check Nemotron’s citations,", "prices and years."],
+        ["Check Gemini’s citations,", "prices and years."],
     )
     node(
         M,
@@ -427,7 +427,7 @@ def overview():
         w,
         123,
         "person",
-        "NVIDIA Nemotron",
+        "Gemini 3.1 Flash-Lite",
         ["Extract skills, education,", "experience and target role."],
     )
     node(
@@ -537,7 +537,7 @@ def trace():
     for x, ww, ic, name in [
         (a, 272, "message", "Chat"),
         (b, 280, "route", "Next.js API"),
-        (d, 322, "person", "NVIDIA Nemotron"),
+        (d, 322, "person", "Gemini 3.1 Flash-Lite"),
         (e, 276, "links", "Alumnx Jobs"),
     ]:
         bg = pine if x == b else mint if x == e else white
@@ -664,7 +664,7 @@ def evidence():
         176,
         "search",
         "Page retrieval",
-        ["Give Nemotron 2–3 excerpts.", "Check cited pages, rupee", "amounts and years."],
+        ["Give Gemini 2–3 excerpts.", "Check cited pages, rupee", "amounts and years."],
         fs=22,
     )
     line(239, 457, 239, 510, green, 3)

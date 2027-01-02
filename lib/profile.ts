@@ -20,7 +20,7 @@ export function validateEdits(
     experience: input.experience.trim(),
   };
   if (
-    /@|https?:\/\/|api\.alumnx\.com\/mcp|nvapi-|(?:\+?\d[\d ()-]{8,}\d)/i.test(
+    /@|https?:\/\/|api\.alumnx\.com\/mcp|(?:sk-|AIza|AQ\.)[\w-]{16,}|nvapi-|(?:\+?\d[\d ()-]{8,}\d)/i.test(
       [role, profile.education, profile.experience, ...skills].join("\n"),
     )
   )

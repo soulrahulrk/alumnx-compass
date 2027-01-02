@@ -98,7 +98,7 @@ function Message({
             edit={
               currentProfile
                 ? (profile) =>
-                  send("Updated profile · refresh job matches", profile)
+                    send("Updated profile · refresh job matches", profile)
                 : undefined
             }
           />
@@ -234,7 +234,11 @@ function Message({
                 {s.cost !== undefined && " · $" + s.cost.toFixed(6)}
               </p>
             ))}
-            <small>Estimated USD using NVIDIA serverless rates.</small>
+            <small>
+              {t.stages.some((s) => s.model === "gemini-3.1-flash-lite")
+                ? "Estimated USD at Gemini 3.1 Flash-Lite rates, including thinking tokens."
+                : "Estimated USD at the time of the response."}
+            </small>
           </details>
         </div>
       </div>
@@ -329,7 +333,11 @@ export default function Home() {
   async function send(question: string, updated?: Profile, share = false) {
     if (file && !updated && !share) return;
     if (pending || loadingSample || (!question.trim() && !file)) return;
-    if (/api\.alumnx\.com\/mcp\/|nvapi-[\w-]{12,}/i.test(question)) {
+    if (
+      /api\.alumnx\.com\/mcp\/|(?:sk-|AIza|AQ\.)[\w-]{16,}|nvapi-[\w-]{12,}/i.test(
+        question,
+      )
+    ) {
       warn("Remove private keys or MCP links before sending.");
       return;
     }
@@ -474,11 +482,11 @@ export default function Home() {
         t.id !== turn.chat
           ? t
           : {
-            ...t,
-            turns: t.turns.map((m) =>
-              m.id === turn.id ? { ...m, feedback } : m,
-            ),
-          },
+              ...t,
+              turns: t.turns.map((m) =>
+                m.id === turn.id ? { ...m, feedback } : m,
+              ),
+            },
       ),
     );
     // Keep rapid changes in order so the last selection also wins on the server.
@@ -890,12 +898,19 @@ export default function Home() {
               )}
             </button>
           </form>
-          {!file && !welcome &&
-            !turns.at(-1)?.profile &&
-            !pending &&
-            (turns.at(-1)?.query ||
-              turns.at(-1)?.mode === "Upload help" ||
-              turns.at(-1)?.mode === "Document check") ? (
+          <small id="resume-notice">
+            Use fictional data only. Alumnx organizers can read Gemini prompts
+            and replies.
+            {file &&
+              " Share & match also shares the file with the project team."}
+          </small>
+          {!file &&
+          !welcome &&
+          !turns.at(-1)?.profile &&
+          !pending &&
+          (turns.at(-1)?.query ||
+            turns.at(-1)?.mode === "Upload help" ||
+            turns.at(-1)?.mode === "Document check") ? (
             <small>Want matches without a file? {enterProfile}</small>
           ) : null}
           {temporary && firstVisit && (

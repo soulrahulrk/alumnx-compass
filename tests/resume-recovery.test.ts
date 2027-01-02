@@ -1,4 +1,5 @@
-import { test, type TestContext } from "node:test";
+import { mockGemini, complete } from "./mock-gemini";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyze } from "../lib/resume";
 import { price } from "../lib/usage";
@@ -6,23 +7,8 @@ import type { Stage } from "../lib/types";
 
 const cv =
   "Fictional Candidate\nAI Engineer\nB.Tech Computer Science 2026\nTechnical skills: Python, SQL, FastAPI, RAG, Git\nExperience: Six-month internship building an AI assistant. Contact test@example.com or +91 98765 43210.";
-function mock(t: TestContext, respond: () => Promise<Response>) {
-  const key = process.env.NVIDIA_API_KEY;
-  process.env.NVIDIA_API_KEY = "mock-provider";
-  t.after(() => {
-    if (key === undefined) delete process.env.NVIDIA_API_KEY;
-    else process.env.NVIDIA_API_KEY = key;
-  });
-  t.mock.method(globalThis, "fetch", respond);
-}
-function complete(content: string) {
-  return Response.json({
-    usage: { prompt_tokens: 310, completion_tokens: 45 },
-    choices: [{ message: { content } }],
-  });
-}
 test("A provider rate limit recovers an editable profile from supported résumé evidence", async (t) => {
-  mock(t, async () => new Response(null, { status: 429 }));
+  mockGemini(t, async () => new Response(null, { status: 429 }));
   const stages: Stage[] = [];
   const result = await analyze(cv, stages);
   assert.equal(result?.role, "AI Engineer");
@@ -34,7 +20,7 @@ test("A provider rate limit recovers an editable profile from supported résumé
   assert.equal(price(stages), 0);
 });
 test("Malformed or truncated model output retains reported tokens and uses a safe fallback", async (t) => {
-  mock(t, async () => complete('{"isResume":true,'));
+  mockGemini(t, async () => complete('{"isResume":true,'));
   const stages: Stage[] = [];
   const result = await analyze(cv, stages);
   assert.equal(result?.role, "AI Engineer");
@@ -57,7 +43,7 @@ test("An oversized skill list or summary is normalized before strict profile val
       ...Array.from({ length: 42 }, (_, i) => "Skill " + i),
     ],
   };
-  mock(t, async () => complete(JSON.stringify(out)));
+  mockGemini(t, async () => complete(JSON.stringify(out)));
   const stages: Stage[] = [];
   const result = await analyze(cv, stages);
   assert.equal(result?.role, "Data Engineer");
@@ -68,7 +54,7 @@ test("An oversized skill list or summary is normalized before strict profile val
   assert.equal(stages[0].limited, true);
 });
 test("The backup extractor also reports the 35-skill limit", async (t) => {
-  mock(t, async () => new Response(null, { status: 429 }));
+  mockGemini(t, async () => new Response(null, { status: 429 }));
   const stages: Stage[] = [];
   const result = await analyze(
     cv +
@@ -79,7 +65,7 @@ test("The backup extractor also reports the 35-skill limit", async (t) => {
   assert.equal(stages.at(-1)?.limited, true);
 });
 test("An unavailable model cannot turn unrelated text or a job ad into a candidate", async (t) => {
-  mock(t, async () => new Response(null, { status: 401 }));
+  mockGemini(t, async () => new Response(null, { status: 401 }));
   for (const text of [
     "A recipe for bread with three ingredients, water, salt and flour.",
     "We are hiring a Python Developer. Required skills: Python, SQL, Git. Qualifications: B.Tech. Experience: 3 years. Apply now.",
@@ -87,13 +73,13 @@ test("An unavailable model cannot turn unrelated text or a job ad into a candida
     assert.equal(await analyze(text, []), null);
 });
 test("A valid negative classification is respected without a second guess", async (t) => {
-  mock(t, async () => complete('{"isResume":false}'));
+  mockGemini(t, async () => complete('{"isResume":false}'));
   const stages: Stage[] = [];
   assert.equal(await analyze(cv, stages), null);
   assert.equal(stages.length, 1);
 });
 test("A failed AI call on a student CV avoids guessing years from dates", async (t) => {
-  mock(t, async () => {
+  mockGemini(t, async () => {
     throw new DOMException("request timed out", "TimeoutError");
   });
   const result = await analyze(

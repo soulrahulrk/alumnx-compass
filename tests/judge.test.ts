@@ -1,3 +1,4 @@
+import { mockGemini, complete } from "./mock-gemini";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { verified } from "../lib/facts";
@@ -105,19 +106,8 @@ test("A feedback vote does not consume a chat request", () => {
 });
 
 test("Extraction declines unrelated documents and redacts contact details in the returned profile", async (t) => {
-  const original = process.env.NVIDIA_API_KEY;
-  process.env.NVIDIA_API_KEY = "mock-provider";
-  t.after(() => {
-    if (original === undefined) delete process.env.NVIDIA_API_KEY;
-    else process.env.NVIDIA_API_KEY = original;
-  });
   let data: unknown = { isResume: false };
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({
-      usage: { prompt_tokens: 80, completion_tokens: 12 },
-      choices: [{ message: { content: JSON.stringify(data) } }],
-    }),
-  );
+  mockGemini(t, async () => complete(JSON.stringify(data), 80, 12));
   const stages: Stage[] = [];
   assert.equal(await analyze("This document is a recipe.", stages), null);
   assert.equal(stages[0].input, 80);

@@ -101,7 +101,7 @@ test("Stage cost rolls up without rounding and older messages are readable", () 
     { name: "Search", ms: 11, input: 0, output: 0 },
   ];
   const cost = price(stages);
-  assert.ok(Math.abs(cost - 0.000066) < 1e-10);
+  assert.ok(Math.abs(cost - 0.0004) < 1e-10);
   const thread: Thread = {
     id: "chat",
     turns: Array.from({ length: 16 }, (_, i) => ({

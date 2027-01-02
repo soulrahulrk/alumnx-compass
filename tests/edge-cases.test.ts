@@ -1,3 +1,4 @@
+import { mockGemini, complete } from "./mock-gemini";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jobRequest } from "../lib/intent";
@@ -19,29 +20,18 @@ test("Dashboard topics separate career planning, payments and personal history",
 });
 
 test("A personal follow-up cannot justify a fabricated fee or a partial numeric match", async (t) => {
-  const original = process.env.NVIDIA_API_KEY;
-  process.env.NVIDIA_API_KEY = "mock-provider";
-  t.after(() => {
-    if (original === undefined) delete process.env.NVIDIA_API_KEY;
-    else process.env.NVIDIA_API_KEY = original;
-  });
   let value = "₹20";
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({
-      usage: { prompt_tokens: 123, completion_tokens: 25 },
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({
-              answer: "The fee for you is " + value + ".",
-              pages: [5],
-              gap: false,
-              mood: "Neutral",
-            }),
-          },
-        },
-      ],
-    }),
+  mockGemini(t, async () =>
+    complete(
+      JSON.stringify({
+        answer: "The fee for you is " + value + ".",
+        pages: [5],
+        gap: false,
+        mood: "Neutral",
+      }),
+      123,
+      25,
+    ),
   );
   for (const amount of ["₹20", "₹99999", "INR 99,999", "99,999 rupees"]) {
     value = amount;
